@@ -159,6 +159,33 @@ table.t.nw td{white-space:nowrap}
 td input.cell{width:60px;padding:2px 4px}
 #print-area{display:none}
 
+/* ---------- Phone ---------- */
+@media (max-width:760px){
+  #app{grid-template-columns:1fr;grid-template-rows:auto auto 1fr;height:100vh;height:100dvh}
+  header.top{grid-column:1;flex-wrap:wrap;gap:8px;padding:8px 10px}
+  header.top .logo{font-size:15px} header.top .logo small{display:none}
+  .search-wrap{order:5;flex:1 1 100%;max-width:none}
+  .search-wrap input{padding:9px 10px;font-size:16px}
+  nav.side{display:flex;gap:2px;overflow-x:auto;padding:6px;border-right:0;border-bottom:1px solid var(--line);-webkit-overflow-scrolling:touch}
+  nav.side a{flex:0 0 auto;padding:8px 10px;white-space:nowrap}
+  nav.side .sep{display:none}
+  main{padding:12px 10px 60px}
+  h1{font-size:19px}
+  .grid2{grid-template-columns:minmax(0,1fr)}
+  .tiles{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .tile{padding:10px}
+  .bcards{grid-template-columns:minmax(0,1fr)}
+  .panel{padding:10px}
+  .tablewrap,.panel{overflow-x:auto}
+  .modal-bg{padding:0}
+  .modal,.modal.wide{width:100%;min-height:100%;border-radius:0}
+  .form{grid-template-columns:minmax(0,1fr)}
+  input,select,textarea{font-size:16px}
+  .btn{padding:8px 12px}
+  .kv{grid-template-columns:minmax(90px,max-content) minmax(0,1fr)}
+  .row > input[style*="width"]{width:100% !important}
+}
+
 @media print{
   @page{margin:12mm}
   body{background:#fff;font-size:11px}
@@ -187,6 +214,12 @@ td input.cell{width:60px;padding:2px 4px}
 th.sortable { cursor: pointer; user-select: none; white-space: nowrap; }
 th.sortable:hover { text-decoration: underline; }
 input.cell.name { width: 7em; font-weight: 600; }
+.ctile.p-Placeholder{border-left-color:#9aa3ae;background:repeating-linear-gradient(45deg,#f6f7f9,#f6f7f9 6px,#eceef2 6px,#eceef2 12px)}
+.ctile .ph{font-size:30px;font-weight:700;text-align:center;color:var(--ink-3);line-height:1.1;margin-top:4px}
+.b-Placeholder{background:#eceef2;color:#5b6470}
+.hl-err{color:var(--err)} .hl-warn{color:var(--warn)} .hl-info{color:var(--ink-3)}
+select.sm{padding:2px 4px;font-size:12px}
+select.sm{width:auto}
 
 </style>
 </head>
@@ -1721,7 +1754,7 @@ var XLSX={};function make_xlsx_lib(a){a.version="0.18.5",a.style_version="1.2.0"
 <script>
 'use strict';
 /* ===== Colony Manager: core (data, dates, strains, saving) ===== */
-const APP_VERSION = '2.2';
+const APP_VERSION = '2.5';
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -1769,7 +1802,7 @@ function stamp() { const d = new Date(); return `${d.getFullYear()}-${pad(d.getM
 function nowText() { return new Date().toLocaleString(); }
 
 /* ---------- Default data ---------- */
-const PURPOSES = ['Breeding', 'Holding', 'Experimental', 'Stock', 'Other'];
+const PURPOSES = ['Breeding', 'Holding', 'Experimental', 'Stock', 'Placeholder', 'Other'];
 const MOUSE_STATUSES = ['Live', 'Dead', 'Sacrificed', 'Transferred', 'Missing'];
 const LITTER_STATUSES = ['Active', 'Weaned', 'Dead', 'Past'];
 
@@ -1858,7 +1891,7 @@ function findBreeder(ref) {
   return sib.length === 1 ? sib[0] : exact || null;
 }
 /** Active non-breeding cages whose WFBR link is missing (or points to a cage that isn't an active breeder). */
-const unlinkedCages = () => DB.cages.filter(c => c.status === 'Active' && c.purpose !== 'Breeding' && !(c.wfbr?.cageId && cageOf(c.wfbr.cageId)?.purpose === 'Breeding' && cageOf(c.wfbr.cageId)?.status === 'Active'));
+const unlinkedCages = () => DB.cages.filter(c => c.status === 'Active' && c.purpose !== 'Breeding' && c.purpose !== 'Placeholder' && !(c.wfbr?.cageId && cageOf(c.wfbr.cageId)?.purpose === 'Breeding' && cageOf(c.wfbr.cageId)?.status === 'Active'));
 /** WFBR numbers written in cage notes by card import ("Weaned from #28") that can be turned into links. */
 const wfbrFromNotes = () => DB.cages.filter(c => !c.wfbr?.cageId).map(c => { const m = String(c.notes || '').match(/Weaned from #([^·]+)/); const b = m && findBreeder(m[1]); return b && b.id !== c.id ? { c, b, ref: norm(m[1]) } : null; }).filter(Boolean);
 function cageTitleText(c) {
@@ -1990,7 +2023,7 @@ function undo() {
 const DATA_FILE = 'colony-data.json';
 // Browser storage is scoped to this copy of the app (this build + where the file sits), so every new
 // download starts with a clean slate instead of picking up data left in the browser by another copy.
-const COPY_KEY = (() => { const s = '20261021175608e193c4|' + decodeURIComponent(location.pathname); let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return 'copy-' + (h >>> 0).toString(36) + ':'; })();
+const COPY_KEY = (() => { const s = '20261125225532581612|' + decodeURIComponent(location.pathname); let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return 'copy-' + (h >>> 0).toString(36) + ':'; })();
 const idb = {
   _db: null,
   open() {
@@ -2241,6 +2274,7 @@ function tableFromAOA(aoa, source) {
   const headers = aoa[hi].map(h => norm(h));
   const rows = aoa.slice(hi + 1).filter(r => r.some(c => norm(c))).map((r, i) => ({ _row: hi + i + 2, cells: headers.map((_, j) => norm(r[j])) }));
   const keys = headers.map(hkey);
+  if (isScanHeader(keys)) return { kind: 'scans', headers, rows, source, mapping: autoMap(headers, SCAN_FIELDS) };
   const isLitter = keys.some(k => ['litterdob', 'ldob', 'pups', 'datepaired'].includes(k)) && !keys.some(k => ['animalname', 'sex', 'dateofbirth'].includes(k));
   const kind = isLitter ? 'litters' : 'animals';
   return { kind, headers, rows, source, mapping: autoMap(headers, kind === 'litters' ? LITTER_FIELDS : ANIMAL_FIELDS) };
@@ -2274,6 +2308,8 @@ function normStatus(v) {
   if (s === 'missing') return 'Missing';
   return null;
 }
+/** Cards marked as space keepers (an S with a slash or cross through it). */
+const PLACEHOLDER_RE = /placeholder|space[- ]?keep|keep(ing)? space|S̸|crossed[- ]out S\b|S with a (slash|cross|line)/i;
 function normPurpose(v) {
   const s = lc(v);
   if (!s) return '';
@@ -2281,6 +2317,7 @@ function normPurpose(v) {
   if (s.startsWith('hold') || s === 'weaning' || s === 'stock holding') return 'Holding';
   if (s.startsWith('exp')) return 'Experimental';
   if (s.startsWith('stock')) return 'Stock';
+  if (s.startsWith('placeholder') || s.startsWith('space')) return 'Placeholder';
   return 'Other';
 }
 function litterStatusFrom(comments, weaned) {
@@ -2392,7 +2429,7 @@ function planFromCards(src) {
       ...(card.procedures || []).map(x => 'Procedure: ' + [x.date, x.procedure].map(norm).filter(Boolean).join(' ')).filter(x => x !== 'Procedure: '),
     ].filter(Boolean);
     const cage = {
-      name, purpose: breeder ? 'Breeding' : /sentinel/i.test(card.card_type || '') ? 'Other' : 'Holding', status: 'Active', line: breeder ? norm(card.header) : '', barcode: norm(card.barcode),
+      name, purpose: breeder ? 'Breeding' : /sentinel/i.test(card.card_type || '') ? 'Other' : PLACEHOLDER_RE.test([card.card_type, card.header, card.notes].join(' ')) ? 'Placeholder' : 'Holding', status: 'Active', line: breeder ? norm(card.header) : '', barcode: norm(card.barcode),
       owner: norm(card.pi) || DB.settings.owner, protocol: norm(card.protocol) || DB.settings.protocol,
       building: '', room: '', rack: '', side: '', row: '', col: '', paired,
       notes: [card.card_type && !breeder ? card.card_type + ' card' : '', ...extra, card.notes, card.photo ? 'Card photo ' + card.photo : ''].filter(Boolean).join(' · '), wfbr: null,
@@ -2716,7 +2753,7 @@ try { const s = JSON.parse(localStorage.getItem('zou-ui:' + COPY_KEY) || 'null')
 function saveUI() { try { localStorage.setItem('zou-ui:' + COPY_KEY, JSON.stringify(UI)); } catch (e) { } }
 
 const NAV = [
-  ['home', 'Home', '⌂'], ['racks', 'Rack view', '▦'], ['cages', 'Cages', '▤'], ['mice', 'Mice', '◉'], ['breeding', 'Breeding', '♥'],
+  ['home', 'Home', '⌂'], ['racks', 'Rack view', '▦'], ['cages', 'Cages', '▤'], ['mice', 'Mice', '◉'], ['breeding', 'Breeding', '♥'], ['health', 'Line health', '✚'],
   ['-'], ['import', 'Import', '⤓'], ['export', 'Export & print', '⎙'], ['-'], ['strains', 'Strains', '≡'], ['history', 'Change log', '↺'], ['settings', 'Settings & data', '⚙'],
 ];
 function route() { const h = location.hash.replace(/^#\/?/, '') || 'home'; const [page, ...rest] = h.split('/'); return { page, arg: decodeURIComponent(rest.join('/')) }; }
@@ -2726,7 +2763,7 @@ function render() {
   const { page, arg } = route();
   $('#nav').innerHTML = NAV.map(n => n[0] === '-' ? '<div class="sep"></div>' : `<a href="#/${n[0]}" class="${page === n[0] || (page === 'cage' && n[0] === 'cages') ? 'active' : ''}"><span class="ico">${n[2]}</span>${n[1]}</a>`).join('');
   const main = $('#view');
-  const fn = { home: viewHome, racks: viewRacks, cages: viewCages, cage: viewCage, mice: viewMice, breeding: viewBreeding, import: viewImport, export: viewExport, strains: viewStrains, history: viewHistory, settings: viewSettings }[page] || viewHome;
+  const fn = { home: viewHome, racks: viewRacks, cages: viewCages, cage: viewCage, mice: viewMice, breeding: viewBreeding, health: viewHealth, import: viewImport, export: viewExport, strains: viewStrains, history: viewHistory, settings: viewSettings }[page] || viewHome;
   const scroll = main.scrollTop;
   main.innerHTML = storageBanner() + fn(arg);
   if (fn.after) fn.after(arg);
@@ -2775,6 +2812,7 @@ function viewHome() {
     <div class="tile"><div class="n">${active.filter(c => c.purpose === 'Breeding').length}</div><div class="l">Breeding cages</div></div>
     <div class="tile"><div class="n">${live.length}</div><div class="l">Live mice (${live.filter(m => m.sex === 'F').length} ♀ · ${live.filter(m => m.sex === 'M').length} ♂)</div></div>
     <div class="tile"><div class="n">${openL.length}</div><div class="l">Litters not weaned</div></div>
+    ${(() => { const nb = active.filter(c => c.purpose === 'Breeding' && ['err', 'warn'].includes(breederHealth(c).level)).length, nl = lineBackup().filter(l => l.status === 'missing' || l.status === 'atrisk').length; return `<a class="tile" href="#/health" style="text-decoration:none;color:inherit"><div class="n" style="color:${nl ? 'var(--err)' : nb ? 'var(--warn)' : 'inherit'}">${nb} · ${nl}</div><div class="l">Flagged breeders · lines short of backup</div></a>`; })()}
     <div class="tile"><div class="n" style="color:${wean.some(x => x.w.left < 0) ? 'var(--err)' : 'var(--warn)'}">${wean.length}</div><div class="l">To wean within 7 days</div></div>
   </div>
   <div class="grid2">
@@ -2805,13 +2843,15 @@ function dataChecks() {
   }
   for (const c of DB.cages.filter(c => c.status === 'Active')) {
     const n = cageCounts(c);
-    if (n.all === 0) out.push({ level: 'warn', html: `Active cage with no live mice: ${cageLink(c)} (close it?)` });
+    if (n.all === 0 && c.purpose !== 'Placeholder') out.push({ level: 'warn', html: `Active cage with no live mice: ${cageLink(c)} (close it?)` });
     if (c.purpose === 'Breeding' && n.all && (!n.F || !n.M)) out.push({ level: 'info', html: `Breeding cage ${cageLink(c)} has ${n.F} ♀ and ${n.M} ♂` });
     if (!c.rack || !c.row || !c.col) out.push({ level: 'info', html: `No rack position: ${cageLink(c)}` });
     for (const l of littersOf(c.id)) if (isOpenLitter(l) && l.born && daysBetween(l.born, today) > 35) out.push({ level: 'warn', html: `Litter born ${fmtDate(l.born)} in ${cageLink(c)} is still open (${daysBetween(l.born, today)} d old): wean it or mark it past` });
   }
   const pos = new Map();
   for (const c of DB.cages.filter(c => c.status === 'Active' && c.rack && c.row && c.col)) { const k = [c.rack, c.side, c.row, c.col].join('|'); if (pos.has(k)) out.push({ level: 'err', html: `Two cages in the same slot: ${cageLink(pos.get(k))} and ${cageLink(c)} (${esc(cageLocation(c))})` }); else pos.set(k, c); }
+  for (const c of DB.cages.filter(c => c.status === 'Active' && c.purpose === 'Breeding')) { const h = breederHealth(c), f = h.flags.filter(x => x.level !== 'info'); if (f.length) out.push({ level: 'warn', html: `Breeder ${cageLink(c)}: ${f.map(x => esc(x.text)).join('; ')}` }); }
+  for (const l of lineBackup()) if (l.status === 'missing') out.push({ level: 'err', html: `Line <b>${esc(l.strain)}</b> has no backup ${[!l.M.length && '♂', !l.F.length && '♀'].filter(Boolean).join(' or ')} holding cage. <a href="#/health">Line health</a>` });
   const order = { err: 0, warn: 1, info: 2 };
   return out.sort((a, b) => order[a.level] - order[b.level]);
 }
@@ -2848,7 +2888,7 @@ function viewRacks() {
   grid += '</div>';
   const counts = racks.map(r => ({ r, n: active.filter(c => String(c.rack) === r).length }));
   return `<div class="row"><h1 style="margin:0">Rack view</h1><span class="spacer"></span>
-    <button class="btn" data-act="print-rack">Print this side</button><button class="btn" data-act="cage-new" data-rack="${esc(rk)}" data-side="${esc(sd)}">+ New cage</button></div>
+    <button class="btn" data-act="arrange" title="Suggest moves so weaned cages sit on their breeder's row">Suggest moves…</button><button class="btn" data-act="print-rack">Print this side</button><button class="btn" data-act="cage-new" data-rack="${esc(rk)}" data-side="${esc(sd)}">+ New cage</button></div>
   <div class="row" style="margin:12px 0">
     <div class="tabs" style="margin:0;border:0">${counts.map(({ r, n }) => `<a class="${r === rk ? 'active' : ''}" data-act="rack-pick" data-rack="${esc(r)}">Rack ${esc(r)} <span class="muted small">(${n})</span></a>`).join('')}</div>
     ${sides.length ? `<span class="muted">Side</span>${sides.map(s => `<button class="btn ${s === sd ? 'primary' : ''}" data-act="side-pick" data-side="${esc(s)}">${esc(s)}</button>`).join('')}` : ''}
@@ -2868,6 +2908,8 @@ viewRacks.after = () => {
   });
 };
 function cageTile(c, unplacedView) {
+  if (c.purpose === 'Placeholder' && !miceIn(c.id).length) return `<div class="ctile p-Placeholder" draggable="true" data-id="${c.id}" data-act="open-cage" title="Placeholder cage ${esc(c.name)}: keeps this slot${c.notes ? ' · ' + esc(c.notes) : ''}"><div class="cno">#${esc(c.name)}</div><div class="ph">S̸</div><div class="muted small" style="text-align:center">placeholder</div></div>`;
+  const hf = c.purpose === 'Breeding' ? breederHealth(c).flags.filter(f => f.level !== 'info') : [];
   const n = cageCounts(c), l = currentLitter(c), w = weanState(l);
   const strains = [...new Set(miceIn(c.id).map(m => m.strain).filter(Boolean))];
   const line = c.line || strains.join(', ');
@@ -2879,6 +2921,7 @@ function cageTile(c, unplacedView) {
     <div class="ct">${n.F ? `<span class="sex-F">♀${n.F}</span> ` : ''}${n.M ? `<span class="sex-M">♂${n.M}</span> ` : ''}${n.U ? `?${n.U} ` : ''}${!n.all ? '<span class="muted">empty</span>' : ''}<span class="muted">${age ? ' · ' + age : ''}</span></div>
     ${l && l.born ? `<span class="flag ${w && w.cls ? w.cls : 'lit'}">L ${daysBetween(l.born, todayISO())}d${l.pups ? ' · ' + esc(l.pups) + 'p' : ''}${w && w.cls ? ' · ' + (w.left < 0 ? 'overdue' : 'wean ' + fmtDate(weanDue(l)).slice(0, -5)) : ''}</span>` : ''}
     ${parent ? `<span class="flag wfbr">WFBR ${esc(parent.name)}</span>` : ''}
+    ${hf.length ? `<span class="flag ${hf[0].level === 'err' ? 'over' : 'due'}" title="${esc(hf.map(f => f.text).join('; '))}">⚠ ${esc(hf.map(f => f.short).join(', '))}</span>` : ''}
     ${unplacedView && cageLocation(c) ? `<div class="muted small">${esc(cageLocation(c))}</div>` : ''}
   </div>`;
 }
@@ -2963,6 +3006,8 @@ function viewCage(id) {
       <b>Line</b><span>${esc(c.line) || '<span class="muted">—</span>'}</span>
       <b>Mice</b><span>${n.F} ♀ · ${n.M} ♂${n.U ? ' · ' + n.U + ' ?' : ''}</span>
       ${c.purpose === 'Breeding' ? `<b>Date paired</b><span>${fmtDate(c.paired) || '—'}${c.paired ? ` <span class="muted">(${daysBetween(c.paired, todayISO())} d ago)</span>` : ''}</span>` : ''}
+      ${c.purpose === 'Breeding' ? (() => { const h = breederHealth(c); return `<b>Litters</b><span>${litterSizesText(h)}</span><b>Breeder health</b><span>${healthLines(h) || '<span class="badge b-ok">OK</span>'}</span>`; })() : ''}
+      ${c.purpose === 'Placeholder' ? '<b>Placeholder</b><span>Keeps this rack slot (S̸ card). Not counted as a holding cage.</span>' : ''}
       <b>Barcode</b><span>${esc(c.barcode) || '—'}${c.barcode ? (() => { const b = checkBarcode(c.barcode, c.name); return b ? ` <span class="badge ${b.ok ? 'b-ok' : ''}" title="${esc(b.ok ? b.msg : b.msg + BARCODE_HINT)}">${b.ok ? 'fits series' : 'no known series'}</span>` : ''; })() : ''}</span>
       <b>Location</b><span>${esc([c.building, c.room].filter(Boolean).join(' / '))} ${esc(cageLocation(c)) || '<span class="muted">not placed</span>'}</span>
       <b>Owner · protocol</b><span>${esc(c.owner)} · ${esc(c.protocol)}</span>
@@ -3035,10 +3080,11 @@ function viewBreeding() {
     const ms = miceIn(c.id), l = currentLitter(c), w = weanState(l);
     const past = littersOf(c.id).filter(x => !isOpenLitter(x));
     const kids = (ix().childrenOf.get(c.id) || []).filter(k => k.status === 'Active');
-    return `<div class="bcard"><a class="nm" data-act="open-cage" data-id="${c.id}">${cageTitleHTML(c)}</a>
+    const h = breederHealth(c);
+    return `<div class="bcard"><a class="nm" data-act="open-cage" data-id="${c.id}">${cageTitleHTML(c)}</a>${h.flags.some(f => f.level !== 'info') ? `<div style="margin:2px 0">${healthBadges(h)}</div>` : ''}
       <div class="ln"><b>#${esc(c.name)}</b> · ${esc(cageLocation(c)) || 'not placed'}${c.line ? ' · ' + esc(c.line) : ''}</div>
       ${ms.map(m => `<div class="par">${sexSpan(m.sex)} ${esc(m.strain || '?')} <span class="muted">· ${fmtDate(m.dob) || 'no DOB'}${m.dob ? ' · ' + ageText(m.dob) : ''}${m.earTag ? ' · #' + esc(m.earTag) : ''}</span></div>`).join('') || '<div class="par muted">No live mice</div>'}
-      <div class="small muted" style="margin-top:4px">Paired ${fmtDate(c.paired) || '—'}${c.paired ? ` (${daysBetween(c.paired, today)} d)` : ''} · ${past.length} past litter${past.length === 1 ? '' : 's'}</div>
+      <div class="small muted" style="margin-top:4px">Paired ${fmtDate(c.paired) || '—'}${c.paired ? ` (${daysBetween(c.paired, today)} d)` : ''} · ${past.length} past litter${past.length === 1 ? '' : 's'}${h.sizes.length ? ' · pups ' + h.sizes.join(', ') : ''}</div>
       ${l ? `<div class="lit ${w ? w.cls : ''}"><b>Litter</b> ${l.born ? `born ${fmtDate(l.born)} · ${daysBetween(l.born, today)} d` : 'no birth date'}${l.pups ? ' · ' + esc(l.pups) + ' pups' : ''}${w ? `<br>Wean by <b>${fmtDate(weanDue(l))}</b> (${esc(w.text)})` : ''}
         <div class="row" style="margin-top:4px"><button class="btn sm primary" data-act="litter-wean" data-id="${l.id}">Wean…</button><button class="btn sm" data-act="litter-edit" data-id="${l.id}">Edit</button></div></div>`
         : `<div class="lit"><span class="muted">No open litter.</span> <button class="btn sm" data-act="litter-new" data-cage="${c.id}">+ Litter</button></div>`}
@@ -3055,8 +3101,8 @@ function viewStrains() {
   return `<div class="row"><h1 style="margin:0">Strains</h1><span class="spacer"></span><button class="btn" data-act="strain-import" title="Add strains from a CSV or Excel file with Strain and Alternate spellings columns">Import list…</button><button class="btn" data-act="strain-export" ${DB.strains.length ? '' : 'disabled'} title="Download this list as a CSV file another copy of the app can import">Export list</button><button class="btn primary" data-act="strain-new">+ Add strain</button></div>
   <p class="muted">One spelling per strain. Aliases are other spellings seen on cards or in files; imports convert them to the main name. To fix a typo, rename it to the correct strain and the two are merged.</p>
   ${orphan.length ? `<div class="banner warn">Mice use strains not in this list: ${orphan.map(esc).join(', ')} <button class="btn sm" data-act="strain-adopt">Add them</button></div>` : ''}
-  <div class="tablewrap"><table class="t"><tr><th>Strain</th><th>Aliases (other spellings)</th><th>Live mice</th><th></th></tr>
-  ${all.map(s => `<tr><td><b>${esc(s.name)}</b></td><td class="small">${esc((s.aliases || []).join(', '))}</td><td>${used.get(s.name) || ''}</td><td style="white-space:nowrap"><button class="btn sm" data-act="strain-edit" data-name="${esc(s.name)}">Edit / merge</button></td></tr>`).join('')}</table></div>`;
+  <div class="tablewrap"><table class="t"><tr><th>Strain</th><th>Aliases (other spellings)</th><th>Live mice</th><th>Priority</th><th></th></tr>
+  ${all.map(s => `<tr><td><b>${esc(s.name)}</b></td><td class="small">${esc((s.aliases || []).join(', '))}</td><td>${used.get(s.name) || ''}</td><td>${prioritySelect(s.name)}</td><td style="white-space:nowrap"><button class="btn sm" data-act="strain-edit" data-name="${esc(s.name)}">Edit / merge</button></td></tr>`).join('')}</table></div>`;
 }
 
 /* ---------- Change log ---------- */
@@ -3090,6 +3136,9 @@ function viewSettings() {
     <label class="f"><span>Building</span><input name="building" value="${esc(s.building)}"></label>
     <label class="f"><span>Room</span><input name="room" value="${esc(s.room)}"></label>
     <label class="f"><span>Wean at (days old)</span><input name="weanDays" type="number" min="14" max="35" value="${esc(s.weanDays)}"></label>
+    <label class="f"><span>Flag breeders older than (months)</span><input name="hAge" type="number" min="3" max="24" value="${esc(hset().breederAgeMonths)}"></label>
+    <label class="f"><span>Flag no litter for (days)</span><input name="hGap" type="number" min="30" max="180" value="${esc(hset().noLitterDays)}"></label>
+    <label class="f"><span>Flag litters smaller than (pups)</span><input name="hSmall" type="number" min="1" max="12" value="${esc(hset().smallLitter)}"></label>
     <label class="f"><span>Rack sides (comma separated; blank = none)</span><input name="sides" value="${esc((s.sides || []).join(', '))}"></label>
     <label class="f wide"><span>Racks: one per line as <code>name, rows, columns</code></span><textarea name="racks" rows="3">${esc(s.racks.map(r => `${r.name}, ${r.rows}, ${r.cols}`).join('\n'))}</textarea></label>
     <label class="f wide"><span>Barcode series (barcode = base + cage number; a hint only, since not every printing follows it): one per line as <code>label, base, suffix</code></span><textarea name="series" rows="5">${esc(s.series.map(x => `${x.label}, ${x.base}, ${x.suffix}`).join('\n'))}</textarea></label>
@@ -3113,7 +3162,7 @@ function viewImport() {
   let h = `<h1>Import</h1>`;
   if (!IMP) {
     h += `<div class="panel">
-      <p style="margin-top:0">Accepted: <b>mLIMS animal files</b> (CSV, TSV, Excel; the mLIMS import columns or an mLIMS export), <b>matings & litters</b> files (Cage Name, Line, Date Paired, Litter DOB, Pups, Date Weaned, Females, Males, Comments), and the <b>breeder-card JSON</b> from the card-reading chat. Nothing is added until you review the preview.</p>
+      <p style="margin-top:0">Accepted: <b>mLIMS animal files</b> (CSV, TSV, Excel; the mLIMS import columns or an mLIMS export), <b>matings & litters</b> files (Cage Name, Line, Date Paired, Litter DOB, Pups, Date Weaned, Females, Males, Comments), the <b>breeder-card JSON</b> from the card-reading chat, and the barcode scanner's <b>SCANS.CSV</b>. Nothing is added until you review the preview.</p>
       <div class="drop-zone" id="dropZone">Drop a file here, or <label class="btn primary" style="margin-left:6px">Choose file…<input type="file" id="impFile" accept=".csv,.tsv,.txt,.xlsx,.xls,.xlsm,.ods,.json" hidden></label></div>
       <h3>…or paste text (JSON, or rows copied from Excel with the header row)</h3>
       <textarea id="impText" rows="7" placeholder='[{"photo": "IMG_4107.HEIC", "cage_number": "28", ...}]'></textarea>
@@ -3121,6 +3170,7 @@ function viewImport() {
       <a data-act="imp-template">Download an empty mLIMS-format template</a> · <a data-act="imp-template-litters">matings & litters template</a></div></div>`;
     return h;
   }
+  if (IMP.src.kind === 'scans') return viewScanImport();
   const { plan, src } = IMP;
   const cnt = arr => ({ inc: arr.filter(p => p.include).length, err: arr.filter(p => p.issues.some(i => i.level === 'err')).length, warn: arr.filter(p => p.issues.some(i => i.level === 'warn')).length });
   const cc = cnt(plan.cages), mc = cnt(plan.mice), lcnt = cnt(plan.litters);
@@ -3181,9 +3231,10 @@ async function startImport(file, text) {
 }
 function rebuildPlan() {
   const s = IMP.src;
-  IMP.plan = s.kind === 'cards' ? planFromCards(s) : s.kind === 'litters' ? planFromLitters(s) : planFromAnimals(s);
+  IMP.plan = s.kind === 'scans' ? planFromScans(s) : s.kind === 'cards' ? planFromCards(s) : s.kind === 'litters' ? planFromLitters(s) : planFromAnimals(s);
 }
 function commitImport() {
+  if (IMP.src.kind === 'scans') return commitScans();
   const { plan, defaults } = IMP;
   const nC = plan.cages.filter(p => p.include && p.action === 'new').length, nM = plan.mice.filter(p => p.include && p.action !== 'skip').length, nL = plan.litters.filter(p => p.include && p.action !== 'skip').length;
   if (!nC && !nM && !nL) { alert('Nothing is selected to import.'); return; }
@@ -3210,6 +3261,7 @@ function viewExport() {
       <button class="btn" data-act="exp-animals" data-fmt="xlsx">Excel</button> <button class="btn" data-act="exp-animals" data-fmt="csv">CSV</button></div>
     <div style="margin-bottom:10px"><b>Matings & litters</b><br><button class="btn" data-act="exp-litters" data-fmt="xlsx">Excel</button> <button class="btn" data-act="exp-litters" data-fmt="csv">CSV</button></div>
     <div style="margin-bottom:10px"><b>Everything as plain tables</b> <span class="muted small">(Cages, Mice, Litters, Change log sheets)</span><br><button class="btn" data-act="exp-workbook">Excel workbook</button></div>
+    <div style="margin-bottom:10px"><b>Barcode scanner file</b> <span class="muted small">(KNOWN.TXT for the scanner's SD card, so it can flag new barcodes)</span><br><button class="btn" data-act="exp-known">Download KNOWN.TXT</button></div>
     <div><b>Full backup</b> <span class="muted small">(can be restored in Settings)</span><br><button class="btn" data-act="backup-download">Download .json</button></div>
   </div>
   <div class="panel"><h2 style="margin-top:0">Print</h2>
@@ -3244,6 +3296,588 @@ function xlsxDownload(name, sheets) {
     XLSX.utils.book_append_sheet(wb, ws, sn.slice(0, 31));
   }
   download(name, new Blob([XLSX.write(wb, { bookType: 'xlsx', type: 'array' })], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+}
+
+/* ===== Barcode scanner: known-barcode file for the scanner, and importing its scan log ===== */
+/* The scanner (see hardware/scanner) writes SCANS.CSV: Scanned At, Barcode, Rack, Side, Row, Column, Flag, Device,
+   Count. A line with flag "count" is a mouse count confirmed on the scanner for a cage just scanned; "flagged"
+   (or "unflagged") is a card marked on the scanner for fixing later.
+   Importing it never changes anything until the preview is reviewed: moves, new barcodes and conflicts are flagged.
+   Counts are only compared with the app: the app keeps individual mice, so a different count is flagged for
+   the user to fix by hand rather than mice being added or removed automatically. A flagged card can get a
+   "Flagged on manual scan" note on its cage. */
+const SCAN_COLS = ['Scanned At', 'Barcode', 'Rack', 'Side', 'Row', 'Column', 'Flag', 'Device', 'Count'];
+const SCAN_FIELDS = { ts: ['scannedat', 'timestamp', 'time'], barcode: ['barcode', 'cagebarcode'], rack: ['rack'], side: ['side'], row: ['row'], col: ['column', 'col'], flag: ['flag'], device: ['device'], count: ['count', 'mice'] };
+const SCAN_MARKS = ['count', 'flagged', 'unflagged'];   // flags of lines that aren't scans
+const isScanHeader = keys => keys.includes('scannedat') && keys.includes('barcode');
+
+/** Barcodes are matched on their digits without leading zeros, so "G-C-00002610169" = "2610169". */
+function bcKey(b) { const d = String(b || '').replace(/\D/g, '').replace(/^0+/, ''); return d || lc(b); }
+function cagesByBarcode() { const m = new Map(); for (const c of DB.cages) if (c.barcode) { const k = bcKey(c.barcode); if (!m.has(k)) m.set(k, []); m.get(k).push(c); } return m; }
+/** Cage names a barcode would belong to under the barcode series in Settings (base + cage number + suffix). */
+function seriesCandidates(barcode) {
+  const num = parseInt(String(barcode || '').replace(/\D/g, ''), 10); if (!(num > 0)) return [];
+  const out = [];
+  for (const s of DB.settings.series || []) { const n = num - s.base; if (n > 0 && n < 1000) { const nm = n + (s.suffix || ''); if (!out.some(o => lc(o.name) === lc(nm))) out.push({ name: nm, label: s.label }); } }
+  return out;
+}
+
+/** KNOWN.TXT for the scanner's SD card: one "barcode,cage,status,count,kind" line per cage that has a barcode
+    (count = live mice, blank for closed and breeding cages; kind B = breeding, else the sexes in the cage),
+    followed for active cages by the card as the scanner shows it, one 16-character screen line per ">" line. */
+function knownBarcodesText() {
+  const lines = DB.cages.filter(c => c.barcode).sort(locCmp).flatMap(c => {
+    const on = c.status === 'Active', breeding = c.purpose === 'Breeding', n = cageCounts(c);
+    const kind = breeding ? 'B' : (n.F ? 'F' : '') + (n.M ? 'M' : '');
+    const head = [bcKey(c.barcode), String(c.name).replace(/[,\r\n]/g, ' '), on ? 'A' : 'C', on && !breeding ? n.all : '', on ? kind : ''].join(',');
+    return on ? [head, ...cardLines(c).map(l => '>' + l)] : [head];
+  });
+  return `# Colony Manager known barcodes, ${new Date().toISOString().slice(0, 16).replace('T', ' ')}\n# barcode digits,cage,A=active C=closed,live mice,B=breeding or sexes; then >card lines\n` + lines.join('\n') + '\n';
+}
+/** The scanner's screen has only plain letters: sex signs and other symbols are spelled out. */
+function asciiText(s) {
+  const map = { '♀': 'F', '♂': 'M', '×': 'x', '·': '-', '±': '+/-', 'γ': 'g', 'α': 'a', 'β': 'b', 'δ': 'd', '–': '-', '—': '-', '‘': "'", '’': "'", '“': '"', '”': '"', '…': '...' };
+  return String(s || '').replace(/[^\x20-\x7e]/g, ch => map[ch] ?? (ch.normalize('NFKD').replace(/[^\x20-\x7e]/g, '') || (/\s/.test(ch) ? ' ' : '?'))).replace(/\s+/g, ' ').trim();
+}
+/** Text broken into 16-character lines at spaces (long words are split). */
+function wrap16(s) {
+  const out = []; let cur = '';
+  for (let w of asciiText(s).split(' ').filter(Boolean)) {
+    while (w.length > 16) { if (cur) { out.push(cur); cur = ''; } out.push(w.slice(0, 16)); w = w.slice(16); }
+    if (!w) continue;
+    if (cur && cur.length + 1 + w.length > 16) { out.push(cur); cur = w; } else cur = cur ? cur + ' ' + w : w;
+  }
+  if (cur) out.push(cur);
+  return out;
+}
+const scanDate = iso => /^\d{4}-\d\d-\d\d/.test(iso || '') ? iso.slice(5, 7) + iso.slice(8, 10) + iso.slice(2, 4) : '?';   // 103126
+/** The cage card for the scanner's screen, in two pages under the scanner's #cage line. Page 1 is always 7 lines
+    (padded): title, purpose and place, then for breeding cages each breeder's tag and DOB and the latest litter,
+    for others the mice by sex and DOB and their tags, then the notes. Page 2 (CARD_PAGE2 lines, fewer when the
+    scanner also shows a mouse count there) carries on: the rest of the notes, then what didn't fit (more tags,
+    pairing, older litters, WFBR). Dates are MMDDYY to fit. */
+const CARD_ROWS = 7, CARD_PAGE2 = { breeding: 7, other: 5 };
+function cardLines(c) {
+  const ms = miceIn(c.id).sort((a, b) => natCmp(a.sex, b.sex) || natCmp(a.name, b.name));
+  const loc = [c.rack && 'R' + c.rack, c.side, (c.row || c.col) && rowLabel(c.row) + (c.col || '')].filter(Boolean).join(' ');
+  const one = s => wrap16(s)[0] || '';   // first screen line only
+  const breeding = c.purpose === 'Breeding';
+  const main = wrap16(cageTitleText(c)).slice(0, 2), extra = [];
+  main.push(one([c.purpose, loc].filter(Boolean).join(' ')));
+  if (breeding) {
+    for (const m of ms) (main.length < 6 ? main : extra).push(one([m.sex, m.earTag || m.name, m.dob ? scanDate(m.dob) : ''].filter(Boolean).join(' ')));
+    if (!ms.length) main.push('No live mice');
+    const ls = littersOf(c.id), l = ls.filter(isOpenLitter).pop() || ls[ls.length - 1];
+    if (l) {
+      main.push(one(['LDOB', l.born ? scanDate(l.born) : 'not born', l.pups ? l.pups + 'p' : ''].filter(Boolean).join(' ')));
+      if (isOpenLitter(l) && l.born) main.push(one('wean by ' + scanDate(weanDue(l))));
+      if (l.comments) extra.push(...wrap16('Litter: ' + l.comments).slice(0, 2));
+    }
+    if (c.paired) extra.push(one('Paired ' + scanDate(c.paired)));
+    for (const o of ls.filter(x => x !== l).slice(-2).reverse())
+      extra.push(one(['Prev', o.born ? scanDate(o.born) : '?', o.pups ? o.pups + 'p' : '', o.weaned ? 'wnd' : ''].filter(Boolean).join(' ')));
+  } else {
+    // Mice grouped by sex and DOB: "4M 080126", then their tags.
+    const groups = new Map();
+    for (const m of ms) { const k = m.sex + '|' + (m.dob || ''); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(m); }
+    [...groups.values()].forEach((g, i) => (i < 3 ? main : extra).push(one(`${g.length}${g[0].sex}${g[0].dob ? ' ' + scanDate(g[0].dob) : ''}`)));
+    if (!ms.length) main.push('No live mice');
+    const tags = ms.map(m => m.earTag).filter(Boolean);
+    if (tags.length) {   // as many tags as fit, then "+2" for the rest, which go on page 2
+      let line = 'tags', shown = 0;
+      for (let i = 0; i < tags.length; i++) {
+        const more = i + 1 < tags.length ? ` +${tags.length - i - 1}` : '';
+        if ((line + ' ' + tags[i] + more).length > 16 && (line + ` +${tags.length - i}`).length <= 16) { line += ` +${tags.length - i}`; break; }
+        line += ' ' + tags[i]; shown++;
+      }
+      main.push(one(line));
+      if (shown < tags.length) extra.unshift(...wrap16('tags ' + tags.slice(shown).join(' ')));
+    }
+  }
+  const parent = c.wfbr?.cageId ? cageOf(c.wfbr.cageId) : null;
+  if (parent) extra.push(one('WFBR #' + parent.name));
+  // Notes run from the end of page 1 onto page 2, leaving room for the extras.
+  const total = CARD_ROWS + (breeding ? CARD_PAGE2.breeding : CARD_PAGE2.other);
+  const p1 = main.slice(0, CARD_ROWS), spill = main.slice(CARD_ROWS);
+  let note = c.notes ? wrap16('Note: ' + String(c.notes).replace(/\r?\n/g, ' ')) : [];
+  const noteRoom = Math.max(0, total - p1.length - spill.length - Math.min(extra.length, total - CARD_ROWS - spill.length - 2));
+  if (note.length > noteRoom) { note = note.slice(0, noteRoom); if (noteRoom) note[noteRoom - 1] = note[noteRoom - 1].slice(0, 13) + '...'; }
+  const flow = [...p1, ...note.slice(0, CARD_ROWS - p1.length)];
+  while (flow.length < CARD_ROWS) flow.push('');
+  return [...flow, ...spill, ...note.slice(Math.max(0, CARD_ROWS - p1.length)), ...extra].slice(0, total);
+}
+const FLAG_NOTE = 'Flagged on manual scan';
+
+/** "2026-10-20 09:14:03", or the same re-saved by Excel ("10/20/26 9:14"), as "YYYY-MM-DD HH:MM:SS"; null if unreadable. */
+function normScanTime(v) {
+  const m = norm(v).match(/^(\S+)[ T](\d{1,2}):(\d{2})(?::(\d{2}))?\s*([AP]M)?$/i); if (!m) return null;
+  const d = parseDate(m[1]); let h = +m[2]; if (!d || h > 23 || +m[3] > 59) return null;
+  if (m[5]) { if (h > 12) return null; h = (h % 12) + (/p/i.test(m[5]) ? 12 : 0); }
+  return `${d} ${pad(h)}:${m[3]}:${m[4] || '00'}`;
+}
+function planFromScans(src) {
+  const plan = newPlan(src); plan.scans = [];
+  const col = f => src.mapping[f], get = (r, f) => col(f) >= 0 ? r.cells[col(f)] : '';
+  if (col('barcode') < 0) { plan.notes.push(issue('err', 'No Barcode column found.')); return plan; }
+  const byBc = cagesByBarcode(), sides = DB.settings.sides || [];
+  const rackConf = rk => DB.settings.racks.find(r => lc(r.name) === lc(rk));
+  const allRows = src.rows.map(r => {
+    const iss = [], barcode = norm(get(r, 'barcode')), rack = norm(get(r, 'rack')), side = norm(get(r, 'side')).toUpperCase();
+    const row = parseRow(get(r, 'row')), c = norm(get(r, 'col')), tsRaw = norm(get(r, 'ts')), ts = normScanTime(tsRaw) || tsRaw;
+    if (!barcode) iss.push(issue('err', 'No barcode'));
+    const tsOk = !!normScanTime(tsRaw);
+    if (!tsRaw) iss.push(issue('warn', 'No scan time')); else if (!tsOk) iss.push(issue('warn', `Scan time "${ts}" isn't readable`));
+    else if (ts.slice(0, 10) > todayISO()) iss.push(issue('warn', `Scan time ${ts} is in the future (is the scanner clock right?)`));
+    else if (ts.slice(0, 4) < '2024') iss.push(issue('warn', `Scan time ${ts} looks too old (is the scanner clock set?)`));
+    let hasPos = !!(rack || side || row || c);
+    if (hasPos) {
+      const conf = rackConf(rack);
+      if (!rack) iss.push(issue('err', 'Position has no rack'));
+      else if (!conf) iss.push(issue('err', `Rack "${rack}" isn't in Settings`));
+      if (sides.length && !sides.map(s => s.toUpperCase()).includes(side)) iss.push(issue('err', `Side "${side}" isn't one of ${sides.join(', ')}`));
+      if (row === null || !row) iss.push(issue('err', `Row "${get(r, 'row')}" isn't a rack row`));
+      else if (conf && +row > +conf.rows) iss.push(issue('err', `Row ${rowLabel(row)} is past the last row of rack ${rack}`));
+      if (!/^\d+$/.test(c)) iss.push(issue('err', `Column "${c}" isn't a number`));
+      else if (conf && +c > +conf.cols) iss.push(issue('err', `Column ${c} is past the last column of rack ${rack}`));
+    } else iss.push(issue('info', 'No position recorded; only checks the barcode'));
+    const pos = hasPos ? { rack: rackConf(rack) ? String(rackConf(rack).name) : rack, side: sides.find(s => s.toUpperCase() === side) || side, row: row || '', col: c } : null;
+    const cv = norm(get(r, 'count'));
+    return { _row: r._row, src: `row ${r._row}`, ts, tsOk, barcode, key: bcKey(barcode), pos, flag: lc(get(r, 'flag')), device: norm(get(r, 'device')), count: /^\d+$/.test(cv) ? +cv : null, issues: iss };
+  });
+  // Count and flag lines aren't scans: keep the latest of each per barcode and show it with that barcode's scan.
+  const rows = allRows.filter(s => !SCAN_MARKS.includes(s.flag)), counts = new Map(), flags = new Map();
+  const keepLatest = (m, s) => { const p = m.get(s.key); if (!p || (s.ts || '') >= (p.ts || '')) m.set(s.key, s); };
+  for (const s of allRows) if (s.barcode) {
+    if (s.flag === 'count' && s.count != null) keepLatest(counts, s);
+    if (s.flag === 'flagged' || s.flag === 'unflagged') keepLatest(flags, s);
+  }
+  // The latest scan of each barcode wins; earlier ones are shown but not applied.
+  const valid = s => s.barcode && !s.issues.some(i => i.level === 'err');
+  const last = new Map(); rows.forEach((s, i) => { if (valid(s)) { const p = last.get(s.key); if (p == null || (s.ts || '') >= (rows[p].ts || '')) last.set(s.key, i); } });
+  rows.forEach((s, i) => { if (valid(s) && last.get(s.key) !== i) { s.superseded = true; s.issues.push(issue('info', `Scanned again later (row ${rows[last.get(s.key)]._row}); that scan is used`)); } });
+  // Final positions after this file is applied, to spot two cages ending up in one slot.
+  const posKey = p => p ? [lc(p.rack), lc(p.side), p.row, p.col].join('|') : '';
+  const slotScans = new Map();
+  for (const s of rows) if (!s.superseded && s.pos && valid(s)) { const k = posKey(s.pos); if (!slotScans.has(k)) slotScans.set(k, []); slotScans.get(k).push(s); }
+  const movedAway = new Set(rows.filter(s => !s.superseded && s.pos && valid(s)).flatMap(s => (byBc.get(s.key) || []).map(c => c.id)));
+  for (const s of rows) {
+    const p = { ...s, kind: 'scan', include: false, blocked: false, action: 'none', cage: null, options: [] };
+    const err = s.issues.some(i => i.level === 'err');
+    const matches = s.barcode ? byBc.get(s.key) || [] : [];
+    if (matches.length > 1) { p.issues.push(issue('err', `Barcode is on more than one cage: #${matches.map(c => c.name).join(', #')}. Fix that first.`)); p.blocked = true; plan.scans.push(p); continue; }
+    if (s.superseded || err || !s.barcode) { p.blocked = true; plan.scans.push(p); continue; }
+    const others = s.pos ? (slotScans.get(posKey(s.pos)) || []).filter(o => o.key !== s.key) : [];
+    if (others.length) p.issues.push(issue('warn', `Another barcode was scanned at the same spot: ${others.map(o => o.barcode).join(', ')}`));
+    const occupant = c => s.pos && DB.cages.find(o => o.id !== c?.id && o.status === 'Active' && posKey(o) === posKey(s.pos) && !movedAway.has(o.id));
+    if (matches.length === 1) {
+      const c = p.cage = matches[0];
+      if (s.flag === 'new') p.issues.push(issue('info', 'Scanner flagged this as new; it is on a cage in the app now'));
+      if (c.status !== 'Active') p.issues.push(issue('warn', `Cage #${c.name} is closed in the app`));
+      if (!s.pos) { p.action = 'seen'; p.issues.push(issue('info', `Cage #${c.name}`)); }
+      else if (posKey(c) === posKey(s.pos)) { p.action = 'same'; }
+      else {
+        p.action = 'move'; p.include = c.status === 'Active';
+        const occ = occupant(c);
+        if (occ) { p.issues.push(issue('warn', `App has cage #${occ.name} in that spot, and it wasn't scanned anywhere else`)); p.include = false; }
+      }
+    } else {
+      // A barcode no cage has. Offer the cages the barcode series point to; nothing is added unless picked.
+      p.action = 'none'; p.isNew = true;
+      p.issues.push(issue('warn', 'New barcode: not on any cage in the app'));
+      for (const cand of seriesCandidates(s.barcode)) {
+        const ex = cageNamed(cand.name);
+        if (ex && ex.barcode) continue; // that cage already has a different barcode
+        if (ex) p.options.push({ value: 'attach:' + ex.id, label: `Add to cage #${ex.name}${s.pos ? ' and set its position' : ''} (${cand.label})` });
+        else p.options.push({ value: 'create:' + cand.name, label: `Create new holding cage #${cand.name} (${cand.label})` });
+      }
+      if (!p.options.length) p.issues.push(issue('info', 'Barcode doesn\'t fit any barcode series in Settings for a cage without a barcode'));
+      const occ = occupant(null);
+      if (occ) p.issues.push(issue('warn', `App has cage #${occ.name} in that spot${occ.barcode ? '' : ' (it has no barcode)'}`));
+    }
+    plan.scans.push(p);
+  }
+  // Counts confirmed on the scanner, compared with the live mice the app has in the cage.
+  let nCounted = 0, nDiff = 0;
+  for (const [key, cs] of counts) {
+    const p = plan.scans.filter(q => q.key === key).sort((a, b) => (a.superseded ? 1 : 0) - (b.superseded ? 1 : 0))[0];
+    if (!p) continue;
+    p.counted = { n: cs.count }; nCounted++;
+    const c = p.cage || (byBc.get(key) || [])[0];
+    if (!c) { p.issues.push(issue('info', `Counted ${cs.count} mice on the scanner`)); continue; }
+    const app = p.counted.app = miceIn(c.id).length;
+    if (cs.count !== app) {
+      p.counted.differs = true; nDiff++;
+      p.issues.push(issue('warn', `Counted ${cs.count} mice; the app has ${app} live in #${c.name}. Update the mice in the cage by hand.`));
+    }
+  }
+  // Cards flagged on the scanner (the latest flag / unflag of each barcode counts).
+  plan.flagged = [];
+  for (const [key, fs] of flags) {
+    const p = plan.scans.find(q => q.key === key && !q.superseded) || plan.scans.find(q => q.key === key);
+    if (fs.flag !== 'flagged') { if (p) p.issues.push(issue('info', `Flagged on the scanner, then unflagged (row ${fs._row})`)); continue; }
+    if (p) p.flagged = true;
+    const matches = byBc.get(key) || [], c = matches.length === 1 ? matches[0] : null, iss = [];
+    const date = fs.tsOk ? fs.ts.slice(0, 10) : todayISO(), note = `${FLAG_NOTE} ${fmtDate(date)}`;
+    if (!fs.tsOk) iss.push(issue('warn', `No readable scan time, so the note gets today's date`));
+    if (matches.length > 1) iss.push(issue('err', `Barcode is on more than one cage: #${matches.map(m => m.name).join(', #')}`));
+    else if (!c) iss.push(issue('warn', 'Not on any cage in the app: no note can be added. Check this card by hand.'));
+    else if (String(c.notes || '').includes(note)) iss.push(issue('info', 'The cage notes already say this'));
+    plan.flagged.push({ key, barcode: fs.barcode, ts: fs.ts, src: `row ${fs._row}`, cage: c, note, add: !!c && !String(c.notes || '').includes(note), issues: iss });
+  }
+  if (plan.flagged.length) plan.notes.push(issue('warn', `${plan.flagged.length} cards flagged on the scanner for checking (listed below).`));
+  if (nCounted) plan.notes.push(issue(nDiff ? 'warn' : 'info', `${nCounted} cages counted on the scanner${nDiff ? `; ${nDiff} differ from the app (marked ⚠ below). Counts don't change any data: fix those cages by hand.` : ', all matching the app.'}`));
+  // Cages the app has on the rack sides that were scanned, whose barcode wasn't scanned: maybe gone.
+  const seen = new Set(rows.filter(valid).map(s => s.key)), sideKey = p => lc(p.rack) + '|' + lc(p.side || '');
+  const areas = new Map(); for (const s of rows) if (!s.superseded && s.pos && valid(s)) areas.set(sideKey(s.pos), cageLocation({ rack: s.pos.rack, side: s.pos.side }));
+  plan.missing = DB.cages.filter(c => c.status === 'Active' && c.rack && areas.has(sideKey(c)) && !(c.barcode && seen.has(bcKey(c.barcode)))).sort(locCmp).map(c => {
+    const iss = [], live = miceIn(c.id).length, open = littersOf(c.id).filter(isOpenLitter).length;
+    const bad = c.barcode && rows.find(s => s.barcode && !valid(s) && s.key === bcKey(c.barcode));
+    if (bad) iss.push(issue('warn', `Its barcode was scanned, but that row has an error (row ${bad._row})`));
+    if (!c.barcode) iss.push(issue('warn', 'No barcode in the app, so a scan can\'t match it. If it\'s there, add its barcode (or pick it for a new barcode above)'));
+    if (live || open) iss.push(issue('info', `Has ${live} live mice${open ? ` and ${open} litter${open > 1 ? 's' : ''} not weaned` : ''}; closing keeps them recorded in it`));
+    return { cage: c, close: false, issues: iss };
+  });
+  if (plan.missing.length) plan.notes.push(issue('warn', `${plan.missing.length} cages the app has on ${[...areas.values()].join(', ')} weren't scanned. If you scanned every cage there, they may be gone; pick "Close cage" for those that are.`));
+  const n = a => plan.scans.filter(p => p.action === a).length;
+  plan.notes.push(issue('info', `${plan.scans.length} scans: ${n('move')} cages in a new spot, ${n('same')} already in the right spot, ${plan.scans.filter(p => p.isNew).length} new barcodes${plan.scans.filter(p => p.blocked).length ? `, ${plan.scans.filter(p => p.blocked).length} not used` : ''}.`));
+  return plan;
+}
+
+function scanActionLabel(p) {
+  const loc = p.pos ? cageLocation(p.pos) : '';
+  if (p.action === 'move') return `Move #${esc(p.cage.name)}: ${esc(cageLocation(p.cage) || 'no position')} → <b>${esc(loc)}</b>`;
+  if (p.action === 'same') return `<span class="muted">#${esc(p.cage.name)} already at ${esc(loc)}</span>`;
+  if (p.action === 'seen') return `<span class="muted">#${esc(p.cage.name)}</span>`;
+  if (p.isNew) return p.options.length ? `<select data-act-change="scan-choice" data-i="${p.idx}"><option value="">Leave out</option>${p.options.map(o => `<option value="${esc(o.value)}" ${p.choice === o.value ? 'selected' : ''}>${esc(o.label)}</option>`).join('')}</select>` : '<span class="muted">Leave out</span>';
+  return '';
+}
+function viewScanImport() {
+  const { plan, src } = IMP;
+  plan.scans.forEach((p, i) => { p.idx = i; });
+  const show = p => !IMP.onlyProblems || p.issues.some(i => i.level !== 'info');
+  const moves = plan.scans.filter(p => p.include && p.action === 'move').length, adds = plan.scans.filter(p => p.include && p.isNew && p.choice).length;
+  const attached = new Set(plan.scans.filter(p => p.isNew && p.choice && p.choice.startsWith('attach:')).map(p => p.choice.slice(7)));
+  for (const m of plan.missing) if (attached.has(m.cage.id)) m.close = false;
+  const closes = plan.missing.filter(m => m.close).length, flagNotes = plan.flagged.filter(f => f.add).length;
+  return `<h1>Import</h1><div class="panel"><div class="row"><b>${esc(src.source)}</b><span class="badge b-info">Scanner log</span><span class="spacer"></span><button class="btn" data-act="imp-cancel">Cancel</button></div>
+    ${plan.notes.map(n => `<div class="issue ${n.level}">${esc(n.msg)}</div>`).join('')}
+    <div class="row" style="margin-top:12px"><span><b>Will change:</b> ${moves} cage positions · ${adds} new barcodes · ${closes} cages closed · ${flagNotes} flag notes</span>
+      <span class="muted small">Ticked rows are applied. New barcodes are only added where you pick a cage.</span>
+      <span class="spacer"></span><label class="small"><input type="checkbox" data-act-change="imp-only" ${IMP.onlyProblems ? 'checked' : ''}> Show only rows with ✖ or ⚠</label>
+      <button class="btn primary" data-act="imp-commit">Apply</button></div></div>
+  <div class="tablewrap"><table class="t"><tr><th></th><th>Scanned</th><th>Barcode</th><th>Spot scanned</th><th>Counted</th><th>What happens</th><th>Problems</th></tr>
+  ${plan.scans.map((p, i) => show(p) ? `<tr class="${p.include ? '' : 'off'}"><td><input type="checkbox" data-imp="scans:${i}" ${p.include ? 'checked' : ''} ${p.blocked || p.action === 'same' || p.action === 'seen' || (p.isNew && !p.choice) ? 'disabled' : ''}></td>
+    <td class="small">${esc(p.ts)}<div class="muted">${esc(p.src)}${p.device ? ' · ' + esc(p.device) : ''}</div></td><td class="small">${esc(p.barcode)}${p.isNew ? ' <span class="badge b-warn">new</span>' : ''}${p.flagged ? ' <span class="badge b-warn">flagged</span>' : ''}</td><td class="small">${esc(p.pos ? cageLocation(p.pos) : '')}</td><td class="small">${p.counted ? `${p.counted.n}${p.counted.differs ? ` <span class="badge b-warn">app ${p.counted.app}</span>` : ''}` : ''}</td><td>${scanActionLabel(p)}</td><td>${issuesHtml(p.issues)}</td></tr>` : '').join('')}</table></div>` + (plan.flagged.length ? `
+  <h2>Flagged on manual scan (${plan.flagged.length})</h2><p class="muted small">Cards you flagged on the scanner to check. A note is added to the cage so it shows up later.</p>
+  <div class="tablewrap"><table class="t"><tr><th>Cage</th><th>Barcode</th><th>Flagged</th><th>What happens</th><th>Notes</th></tr>
+  ${plan.flagged.map((f, i) => `<tr class="${f.add ? '' : 'off'}"><td>${f.cage ? `<b>#${esc(f.cage.name)}</b> ${purposeBadge(f.cage.purpose)}` : '<span class="muted">not in the app</span>'}</td><td class="small">${esc(f.barcode)}</td><td class="small">${esc(f.ts)}<div class="muted">${esc(f.src)}</div></td>
+    <td>${f.cage ? `<select data-act-change="scan-flag" data-i="${i}"><option value="add" ${f.add ? 'selected' : ''}>Add note "${esc(f.note)}"</option><option value="" ${f.add ? '' : 'selected'}>Leave</option></select>` : '<span class="muted">Nothing</span>'}</td><td>${issuesHtml(f.issues)}</td></tr>`).join('')}</table></div>` : '') + (plan.missing.length ? `
+  <h2>Not scanned (${plan.missing.length})</h2><p class="muted small">In the app on a rack side you scanned, but their barcode wasn't scanned.</p>
+  <div class="tablewrap"><table class="t"><tr><th>Cage</th><th>Where the app has it</th><th>Barcode</th><th>What happens</th><th>Notes</th></tr>
+  ${plan.missing.map((m, i) => `<tr class="${m.close ? '' : 'off'}"><td><b>#${esc(m.cage.name)}</b> ${purposeBadge(m.cage.purpose)}</td><td class="small">${esc(cageLocation(m.cage))}</td><td class="small">${esc(m.cage.barcode) || '—'}</td>
+    <td>${attached.has(m.cage.id) ? '<span class="muted">Found: getting a new barcode above</span>' : `<select data-act-change="scan-missing" data-i="${i}"><option value="">Leave as is</option><option value="close" ${m.close ? 'selected' : ''}>Close cage</option></select>`}</td><td>${issuesHtml(m.issues)}</td></tr>`).join('')}</table></div>` : '');
+}
+function setScanChoice(i, v) {
+  const p = IMP.plan.scans[i]; p.choice = v; p.include = !!v;
+  // A cage can only take one new barcode from a file.
+  if (v) for (const q of IMP.plan.scans) if (q !== p && q.choice === v) { q.choice = ''; q.include = false; }
+  render();
+}
+function commitScans() {
+  const plan = IMP.plan, todo = plan.scans.filter(p => p.include && !p.blocked && (p.action === 'move' || (p.isNew && p.choice)));
+  const attached = new Set(todo.filter(p => p.isNew && p.choice.startsWith('attach:')).map(p => p.choice.slice(7)));
+  const toClose = plan.missing.filter(m => m.close && !attached.has(m.cage.id));
+  const diffs = plan.scans.filter(p => p.counted && p.counted.differs);
+  const flagNotes = plan.flagged.filter(f => f.add && f.cage);
+  if (!todo.length && !toClose.length && !flagNotes.length) { alert(diffs.length ? `Nothing is selected to apply. ${diffs.length} cages have a count that differs from the app; update their mice by hand.` : 'Nothing is selected to apply.'); return; }
+  const nMove = todo.filter(p => p.action === 'move').length, nNew = todo.length - nMove;
+  // Check where every cage ends up, so two active cages never share a spot without a warning.
+  const finalPos = new Map(DB.cages.filter(c => c.status === 'Active' && !toClose.some(m => m.cage.id === c.id)).map(c => [c.id, { name: c.name, pos: c }]));
+  for (const p of todo) {
+    if (!p.pos) continue;
+    if (p.action === 'move') finalPos.set(p.cage.id, { name: p.cage.name, pos: p.pos });
+    else { const ref = p.choice.slice(p.choice.indexOf(':') + 1); finalPos.set(p.choice.startsWith('attach:') ? ref : 'new:' + ref, { name: p.choice.startsWith('attach:') ? cageOf(ref).name : ref, pos: p.pos }); }
+  }
+  const slot = new Map(), clash = [];
+  for (const { name, pos } of finalPos.values()) { if (!(pos.rack && pos.row && pos.col)) continue; const k = [lc(pos.rack), lc(pos.side), pos.row, pos.col].join('|'); if (slot.has(k)) clash.push(`#${slot.get(k)} and #${name} at ${cageLocation(pos)}`); else slot.set(k, name); }
+  if (!confirm(`From ${plan.source}: move ${nMove} cages, add ${nNew} new barcodes, close ${toClose.length} cages and add ${flagNotes.length} flag notes?` + (clash.length ? `\n\nWarning, these would share a spot:\n${clash.join('\n')}` : ''))) return;
+  const lines = [];
+  mutate(`Applied scanner log ${plan.source}`, () => {
+    const setPos = (c, pos) => { if (pos) Object.assign(c, { rack: pos.rack, side: pos.side, row: pos.row, col: pos.col }); };
+    for (const p of todo) {
+      if (p.action === 'move') { const c = cageOf(p.cage.id), from = cageLocation(c) || 'no position'; setPos(c, p.pos); lines.push(`#${c.name}: ${from} → ${cageLocation(c)} (scanned ${p.ts})`); continue; }
+      const [how, ref] = [p.choice.slice(0, p.choice.indexOf(':')), p.choice.slice(p.choice.indexOf(':') + 1)];
+      let c;
+      if (how === 'attach') { c = cageOf(ref); if (!c) throw new Error('A cage picked for a new barcode no longer exists'); if (c.barcode) throw new Error(`Cage #${c.name} already has barcode ${c.barcode}`); }
+      else { if (cageNamed(ref)) throw new Error(`Cage #${ref} already exists`); c = { id: uid('c'), name: ref, purpose: 'Holding', status: 'Active', line: '', barcode: '', building: DB.settings.building, room: DB.settings.room, rack: '', side: '', row: '', col: '', owner: DB.settings.owner, protocol: DB.settings.protocol, paired: '', notes: 'Created from a barcode scan', wfbr: null, created: todayISO() }; DB.cages.push(c); invalidate(); }
+      c.barcode = p.barcode; setPos(c, p.pos);
+      lines.push(`#${c.name}: ${how === 'attach' ? 'barcode added' : 'new cage'} ${p.barcode}${p.pos ? ' at ' + cageLocation(c) : ''} (scanned ${p.ts})`);
+    }
+    for (const m of toClose) { const c = cageOf(m.cage.id), at = cageLocation(c); c.status = 'Inactive'; c.closed = todayISO(); lines.push(`#${c.name}: closed, not found in scan (was at ${at})`); }
+    for (const f of flagNotes) {
+      const c = cageOf(f.cage.id); if (!c) throw new Error(`Cage #${f.cage.name} no longer exists`);
+      c.notes = c.notes ? c.notes + '\n' + f.note : f.note;
+      lines.push(`#${c.name}: note added "${f.note}" (flagged ${f.ts})`);
+    }
+    for (const p of diffs) lines.push(`#${(p.cage || {}).name || p.barcode}: counted ${p.counted.n} mice on the scanner, app had ${p.counted.app} (not changed)`);
+  }, () => lines.join('; '));
+  IMP = null;
+  toast(`Applied ${todo.length} scans${toClose.length ? `, closed ${toClose.length} cages` : ''}${flagNotes.length ? `, noted ${flagNotes.length} flagged cards` : ''}`, 4000);
+  go('racks');
+}
+
+/* ===== Line health: breeder flags and backup cages per line ===== */
+/* Defaults: mice are usually retired as breeders around 8-12 months; gestation is ~19-21 days, so a pair
+   normally has a first litter within 4-6 weeks and then one every 3-4 weeks. 60 days with no litter is late. */
+const HEALTH_DEFAULTS = { breederAgeMonths: 12, noLitterDays: 60, smallLitter: 4 };
+const hset = () => Object.assign({}, HEALTH_DEFAULTS, DB.settings.health || {});
+const isPlaceholder = c => c.purpose === 'Placeholder';
+/** Purposes whose cages count as backup stock for regenerating breeders. */
+const BACKUP_PURPOSES = ['Holding', 'Stock'];
+const pupsNum = l => { const n = parseInt(String(l.pups ?? '').trim(), 10); return isNaN(n) ? null : n; };
+const daysToMonths = d => (d / 30.44).toFixed(d < 304 ? 1 : 0).replace(/\.0$/, '');
+
+/** Stats and warning flags for one breeding cage. Flag levels: err (act now), warn (watch). */
+function breederHealth(c) {
+  const s = hset(), today = todayISO();
+  const ms = miceIn(c.id);
+  const born = littersOf(c.id).filter(l => l.born).sort((a, b) => a.born.localeCompare(b.born));
+  const sizes = born.map(pupsNum).filter(n => n != null);
+  const last = born[born.length - 1] || null, lastN = last ? pupsNum(last) : null;
+  const flags = [];
+  const limit = Math.round(s.breederAgeMonths * 30.44);
+  for (const m of ms) {
+    if (!m.dob) continue;
+    const d = daysBetween(m.dob, today), who = (m.sex === 'F' ? '♀' : m.sex === 'M' ? '♂' : '?') + ' ' + (m.strain || '');
+    if (d >= limit) flags.push({ level: 'err', kind: 'age', short: 'old', text: `${who.trim()} is ${daysToMonths(d)} months old (limit ${s.breederAgeMonths})` });
+    else if (d >= limit - 61) flags.push({ level: 'warn', kind: 'age', short: 'aging', text: `${who.trim()} turns ${s.breederAgeMonths} months on ${fmtDate(addDays(m.dob, limit))}` });
+  }
+  const ref = [last && last.born, c.paired].filter(Boolean).sort().pop();
+  if (ms.length && ref) {
+    const d = daysBetween(ref, today);
+    if (d > s.noLitterDays) flags.push({ level: d > 2 * s.noLitterDays ? 'err' : 'warn', kind: 'gap', short: 'no litter ' + d + 'd', text: `No litter for ${d} days (since ${ref === c.paired && (!last || c.paired > last.born) ? 'pairing' : 'last litter'} ${fmtDate(ref)})` });
+  } else if (ms.length && !ref) flags.push({ level: 'info', kind: 'gap', short: 'no pair date', text: 'No pair date or litter dates recorded, so gaps can\'t be checked' });
+  if (lastN != null && lastN < s.smallLitter) flags.push({ level: 'warn', kind: 'size', short: 'small litter', text: `Last litter had ${lastN} pup${lastN === 1 ? '' : 's'} (under ${s.smallLitter})` });
+  const recent = sizes.slice(-3), avg = recent.length ? recent.reduce((a, b) => a + b, 0) / recent.length : null;
+  if (recent.length >= 2 && avg < s.smallLitter && !(lastN != null && lastN < s.smallLitter)) flags.push({ level: 'warn', kind: 'size', short: 'small litters', text: `Last ${recent.length} litters average ${avg.toFixed(1)} pups` });
+  const best = sizes.length ? Math.max(...sizes) : null;
+  if (sizes.length >= 3 && lastN != null && best >= s.smallLitter && lastN <= best / 2) flags.push({ level: 'warn', kind: 'size', short: 'declining', text: `Last litter ${lastN} pups, down from a best of ${best}` });
+  const order = { err: 0, warn: 1, info: 2 };
+  flags.sort((a, b) => order[a.level] - order[b.level]);
+  return { c, ms, litters: born.length, sizes, avg, last, flags, level: flags.length ? flags[0].level : '' };
+}
+/** Strains with live mice and how well each is backed up: breeding cages, and holding/stock cages with a live ♂ and a live ♀. */
+function lineBackup() {
+  const act = DB.cages.filter(c => c.status === 'Active' && !isPlaceholder(c));
+  const by = new Map(), get = s => { if (!by.has(s)) by.set(s, { strain: s, breeders: [], flagged: 0, M: new Set(), F: new Set(), other: new Set() }); return by.get(s); };
+  for (const c of act) {
+    const ms = miceIn(c.id);
+    if (c.purpose === 'Breeding') {
+      const bad = breederHealth(c).level === 'err';
+      for (const s of new Set(ms.map(m => m.strain).filter(Boolean))) { const r = get(s); r.breeders.push(c); if (bad) r.flagged++; }
+    } else for (const m of ms) {
+      if (!m.strain) continue;
+      const r = get(m.strain);
+      if (BACKUP_PURPOSES.includes(c.purpose) && (m.sex === 'M' || m.sex === 'F')) r[m.sex].add(c); else r.other.add(c);
+    }
+  }
+  return [...by.values()].map(r => {
+    const M = [...r.M], F = [...r.F];
+    const status = !r.breeders.length ? 'nobreed' : !M.length || !F.length ? 'missing' : r.flagged === r.breeders.length ? 'atrisk' : 'ok';
+    return { ...r, M, F, other: [...r.other], status, priority: strainPriority(r.strain) };
+  }).sort((a, b) => natCmp(a.strain, b.strain));
+}
+const LINE_STATUS = {
+  missing: ['b-err', 'Backup missing'], atrisk: ['b-warn', 'All breeders flagged'], nobreed: ['', 'No breeders'], ok: ['b-ok', 'OK'],
+};
+function healthBadges(h) {
+  return h.flags.filter(f => f.level !== 'info').map(f => `<span class="badge ${f.level === 'err' ? 'b-err' : 'b-warn'}" title="${esc(f.text)}">${esc(f.short)}</span>`).join(' ');
+}
+function healthLines(h) {
+  return h.flags.map(f => `<div class="small hl-${f.level}">${f.level === 'err' ? '✖' : f.level === 'warn' ? '⚠' : 'ℹ'} ${esc(f.text)}</div>`).join('');
+}
+const litterSizesText = h => h.litters ? `${h.litters} litter${h.litters === 1 ? '' : 's'}${h.sizes.length ? ': ' + h.sizes.join(', ') + ' pups' : ''}` : 'no litters yet';
+
+function viewHealth() {
+  const s = hset(), today = todayISO();
+  const hs = DB.cages.filter(c => c.status === 'Active' && c.purpose === 'Breeding').map(breederHealth);
+  const order = { err: 0, warn: 1, info: 2, '': 3 };
+  hs.sort((a, b) => order[a.level] - order[b.level] || natCmp(cageTitleText(a.c), cageTitleText(b.c)) || natCmp(a.c.name, b.c.name));
+  const lines = lineBackup(), lorder = { missing: 0, atrisk: 1, nobreed: 2, ok: 3 };
+  const porder = { high: 0, normal: 1, low: 2 };
+  lines.sort((a, b) => lorder[a.status] - lorder[b.status] || porder[a.priority] - porder[b.priority] || natCmp(a.strain, b.strain));
+  const nFlag = hs.filter(h => h.level === 'err' || h.level === 'warn').length, nMiss = lines.filter(l => l.status === 'missing' || l.status === 'atrisk').length;
+  const ph = DB.cages.filter(c => c.status === 'Active' && isPlaceholder(c)).length;
+  const ages = h => h.ms.map(m => `${sexSpan(m.sex)} ${m.dob ? daysToMonths(daysBetween(m.dob, today)) + ' mo' : '<span class="muted">no DOB</span>'}`).join(' ');
+  return `<div class="row"><h1 style="margin:0">Line health</h1><span class="spacer"></span><a href="#/settings" class="small">Change limits in Settings</a></div>
+  <p class="muted">Flags breeders over ${s.breederAgeMonths} months, pairs with no litter for ${s.noLitterDays} days, and litters under ${s.smallLitter} pups. Each line also needs a holding or stock cage with a live ♂ and one with a live ♀ to set up new breeders.${ph ? ` ${ph} placeholder cage${ph > 1 ? 's are' : ' is'} left out.` : ''}</p>
+  <div class="panel"><h2 style="margin-top:0">Lines (${nMiss} need backup)</h2>
+    <div class="tablewrap"><table class="t"><tr><th>Line (strain)</th><th>Priority</th><th>Status</th><th>Breeding cages</th><th>♂ backup cages</th><th>♀ backup cages</th><th>Other cages</th></tr>
+    ${lines.map(l => `<tr><td><b>${esc(l.strain)}</b></td><td>${prioritySelect(l.strain)}</td><td><span class="badge ${LINE_STATUS[l.status][0]}">${LINE_STATUS[l.status][1]}</span></td>
+      <td>${l.breeders.map(cageLink).join(', ') || '<span class="muted">none</span>'}${l.flagged ? ` <span class="muted small">(${l.flagged} flagged)</span>` : ''}</td>
+      <td>${l.M.map(cageLink).join(', ') || (l.breeders.length ? '<b class="hl-err">none</b>' : '<span class="muted">none</span>')}</td>
+      <td>${l.F.map(cageLink).join(', ') || (l.breeders.length ? '<b class="hl-err">none</b>' : '<span class="muted">none</span>')}</td>
+      <td class="small">${l.other.map(cageLink).join(', ')}</td></tr>`).join('') || '<tr><td colspan="7" class="muted">No live mice with a strain yet.</td></tr>'}</table></div>
+    <p class="small muted">Backup cages are active Holding or Stock cages. Experimental and Other cages are listed but don't count. "All breeders flagged" means every breeding cage of the line has a red flag.</p></div>
+  <div class="panel"><h2 style="margin-top:0">Breeding cages (${nFlag} flagged)</h2>
+    <div class="tablewrap"><table class="t"><tr><th>Cage</th><th>Cross</th><th>Paired</th><th>Breeder ages</th><th>Litters (pups each)</th><th>Flags</th></tr>
+    ${hs.map(h => `<tr><td>${cageLink(h.c)}<div class="small muted">${esc(cageLocation(h.c))}</div></td><td>${cageTitleHTML(h.c)}</td>
+      <td>${fmtDate(h.c.paired) || '<span class="muted">—</span>'}${h.c.paired ? `<div class="small muted">${daysBetween(h.c.paired, today)} d ago</div>` : ''}</td>
+      <td class="small">${ages(h) || '<span class="muted">no mice</span>'}</td>
+      <td class="small">${litterSizesText(h)}${h.avg != null ? `<div class="muted">avg of last ${Math.min(3, h.sizes.length)}: ${h.avg.toFixed(1)}</div>` : ''}${h.last ? `<div class="muted">last born ${fmtDate(h.last.born)}</div>` : ''}</td>
+      <td>${healthLines(h) || '<span class="badge b-ok">OK</span>'}</td></tr>`).join('') || '<tr><td colspan="6" class="muted">No active breeding cages.</td></tr>'}</table></div></div>
+  ${spacePanel()}`;
+}
+
+/* ---------- Strain priority and rack space ---------- */
+/* High = active experiment; low = keep only 1 ♂ and 1 ♀ backup cage, extra cages can be freed (slot gets an S card). */
+const PRIORITIES = [['high', 'High (active experiment)'], ['normal', 'Normal'], ['low', 'Low']];
+const PRIORITY_LABEL = { high: 'High', normal: 'Normal', low: 'Low' };
+const normPriority = v => { const s = lc(v); return /^(high|h|active|exp|1)/.test(s) ? 'high' : /^(low|l|3)/.test(s) ? 'low' : s ? 'normal' : ''; };
+const strainPriority = name => DB.strains.find(s => s.name === name)?.priority || 'normal';
+const priorityBadge = p => p === 'high' ? '<span class="badge b-err">High</span>' : p === 'low' ? '<span class="badge">Low</span>' : '<span class="muted small">Normal</span>';
+const prioritySelect = name => `<select data-act-change="strain-priority" data-name="${esc(name)}" class="sm">${PRIORITIES.map(([v, t]) => `<option value="${v}" ${strainPriority(name) === v ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>`;
+
+/** Holding/stock cages of low-priority lines beyond the one ♂ and one ♀ cage the line needs.
+    Keeps the cage with the youngest males and the one with the youngest females; a cage holding any
+    non-low strain, or more than one strain, is never offered. */
+function surplusCages() {
+  const out = [];
+  for (const l of lineBackup()) {
+    if (strainPriority(l.strain) !== 'low') continue;
+    const pure = c => miceIn(c.id).every(m => m.strain === l.strain);
+    const cands = [...new Set([...l.M, ...l.F])].filter(pure);
+    const youngest = (cs, sex) => cs.map(c => ({ c, d: miceIn(c.id).filter(m => m.sex === sex).map(m => m.dob || '').sort().pop() || '' })).sort((a, b) => b.d.localeCompare(a.d))[0]?.c;
+    const keepM = youngest(l.M, 'M'), keepF = youngest(l.F, 'F');
+    for (const c of cands) if (c !== keepM && c !== keepF) out.push({ c, strain: l.strain, keep: [keepM, keepF].filter(Boolean) });
+  }
+  return out.sort((a, b) => natCmp(a.strain, b.strain) || natCmp(a.c.name, b.c.name));
+}
+/** Slots per rack side: cages, placeholders (S) and empty. */
+function rackSpace() {
+  const sides = (DB.settings.sides || []).length ? DB.settings.sides : [''];
+  return rackNames().flatMap(rk => sides.map(sd => {
+    const conf = DB.settings.racks.find(r => String(r.name) === rk) || { rows: 7, cols: 10 };
+    const here = DB.cages.filter(c => c.status === 'Active' && String(c.rack) === rk && (!sd || (c.side || '') === sd) && c.row && c.col);
+    const total = (+conf.rows || 0) * (+conf.cols || 0), ph = here.filter(isPlaceholder).length;
+    return { rk, sd, total, cages: here.length - ph, ph, empty: Math.max(0, total - here.length) };
+  }));
+}
+function spacePanel() {
+  const sp = rackSpace(), sur = surplusCages(), t = k => sp.reduce((n, r) => n + r[k], 0);
+  const unplaced = DB.cages.filter(c => c.status === 'Active' && !(c.rack && c.row && c.col)).length;
+  return `<div class="panel"><h2 style="margin-top:0">Space</h2>
+    <div class="tablewrap"><table class="t"><tr><th>Rack</th><th>Slots</th><th>Cages</th><th>S̸ placeholders</th><th>Empty</th></tr>
+    ${sp.map(r => `<tr><td>Rack ${esc(r.rk)}${r.sd ? ' side ' + esc(r.sd) : ''}</td><td>${r.total}</td><td>${r.cages}</td><td>${r.ph}</td><td>${r.empty}</td></tr>`).join('')}
+    <tr><td><b>Total</b></td><td><b>${t('total')}</b></td><td><b>${t('cages')}</b></td><td><b>${t('ph')}</b></td><td><b>${t('empty')}</b></td></tr></table></div>
+    ${unplaced ? `<p class="small muted">${unplaced} active cages have no rack position and aren't counted.</p>` : ''}
+    <h3>Cages you could free (${sur.length})</h3>
+    <p class="small muted">Low-priority lines only need one ♂ and one ♀ holding cage. These are the extra ones; the line keeps the cages with the youngest ♂ and ♀. Nothing changes until you close a cage yourself, and its slot can then take an S̸ card.</p>
+    ${sur.length ? `<div class="tablewrap"><table class="t"><tr><th>Cage</th><th>Line</th><th>Mice</th><th>Location</th><th>Line keeps</th></tr>
+    ${sur.map(x => `<tr><td>${cageLink(x.c)}</td><td>${esc(x.strain)}</td><td class="small">${cageTitleHTML(x.c)}</td><td class="small">${esc(cageLocation(x.c))}</td><td>${x.keep.map(cageLink).join(', ')}</td></tr>`).join('')}</table></div>`
+    : `<div class="muted small">None. ${DB.strains.some(s => s.priority === 'low') ? '' : 'Mark strains as Low priority on the Strains page or below to see extra cages here.'}</div>`}
+  </div>`;
+}
+
+/* ===== Arrange: suggest moves so weaned cages sit on the same row as their breeder, next to it ===== */
+/* Only suggests; nothing moves until the moves are ticked and applied (each one is logged and can be undone).
+   A free slot is an empty slot or one held by an S̸ placeholder card (the placeholder swaps into the slot that was left). */
+const slotKey = (rk, sd, r, c) => [rk, sd || '', +r, +c].join('|');
+const slotText = s => `Rack ${s.rk}${s.sd ? ' ' + s.sd : ''} ${rowLabel(s.r)}${s.c}`;
+const isPlaced = c => c.rack && /^\d+$/.test(c.row) && /^\d+$/.test(c.col) && (!(DB.settings.sides || []).length || c.side);
+
+function arrangePlan(onlyRack, onlySide) {
+  const active = DB.cages.filter(c => c.status === 'Active');
+  const occ = new Map(), posOf = new Map();
+  for (const c of active.filter(isPlaced)) { const k = slotKey(c.rack, c.side, c.row, c.col); if (!occ.has(k)) { occ.set(k, c); posOf.set(c.id, { rk: String(c.rack), sd: c.side || '', r: +c.row, c: +c.col }); } }
+  const dims = rk => { const d = DB.settings.racks.find(r => String(r.name) === String(rk)) || { rows: 7, cols: 10 }; return { rows: +d.rows || 7, cols: +d.cols || 10 }; };
+  const freeIn = (rk, sd, row) => { const out = [], d = dims(rk); for (let c = 1; c <= d.cols; c++) { const x = occ.get(slotKey(rk, sd, row, c)); if (!x || isPlaceholder(x)) out.push({ rk, sd, r: row, c, ph: x || null }); } return out; };
+  const byNear = col => (a, b) => (!!a.ph - !!b.ph) || Math.abs(a.c - col) - Math.abs(b.c - col) || a.c - b.c;
+  const breederOf = c => { const b = c.wfbr?.cageId ? cageOf(c.wfbr.cageId) : null; return b && b.status === 'Active' && b.purpose === 'Breeding' && posOf.has(b.id) ? b : null; };
+  const home = c => { const b = breederOf(c); return b ? posOf.get(b.id) : null; };
+  const atHome = c => { const h = home(c), p = posOf.get(c.id); return h && p && p.rk === h.rk && p.sd === h.sd && p.r === h.r; };
+  const steps = [];
+  const move = (c, to, why) => {
+    const from = posOf.get(c.id) || null;
+    if (from) occ.delete(slotKey(from.rk, from.sd, from.r, from.c));
+    if (to.ph) { if (from) { occ.set(slotKey(from.rk, from.sd, from.r, from.c), to.ph); posOf.set(to.ph.id, from); } else posOf.delete(to.ph.id); }
+    occ.set(slotKey(to.rk, to.sd, to.r, to.c), c); posOf.set(c.id, { rk: to.rk, sd: to.sd, r: to.r, c: to.c });
+    return { cage: c, from, to: { rk: to.rk, sd: to.sd, r: to.r, c: to.c }, ph: to.ph, why };
+  };
+  // Pup cages away from their breeder's row (or not placed yet), grouped by breeder in rack order.
+  const todo = active.filter(c => c.purpose !== 'Breeding' && !isPlaceholder(c) && breederOf(c) && !atHome(c))
+    .filter(c => { const h = home(c); return (!onlyRack || h.rk === String(onlyRack)) && (!onlySide || h.sd === onlySide); })
+    .sort((a, b) => { const x = home(a), y = home(b); return natCmp(x.rk, y.rk) || natCmp(x.sd, y.sd) || x.r - y.r || x.c - y.c || natCmp(a.name, b.name); });
+  for (const p of todo) {
+    const b = breederOf(p), h = posOf.get(b.id);
+    const free = freeIn(h.rk, h.sd, h.r).sort(byNear(h.c));
+    if (free.length) { steps.push({ items: [move(p, free[0], `same row as breeder #${b.name}`)] }); continue; }
+    // Row is full: move out a cage that doesn't belong on this row, then put the pups in its slot.
+    const row = []; for (let c = 1; c <= dims(h.rk).cols; c++) { const x = occ.get(slotKey(h.rk, h.sd, h.r, c)); if (x) row.push(x); }
+    const blockers = row.filter(x => x.purpose !== 'Breeding' && !isPlaceholder(x) && !atHome(x) && x !== p)
+      .sort((x, y) => (!!breederOf(y) - !!breederOf(x)) || Math.abs(posOf.get(y.id).c - h.c) - Math.abs(posOf.get(x.id).c - h.c));
+    let done = false;
+    for (const x of blockers) {
+      const xh = home(x);
+      let dest = xh ? freeIn(xh.rk, xh.sd, xh.r).sort(byNear(xh.c))[0] : null, why = xh ? `same row as its breeder #${breederOf(x).name}` : '';
+      if (!dest) {   // any free slot on this rack side, nearest row to where it should be
+        const want = xh && xh.rk === h.rk && xh.sd === h.sd ? xh.r : h.r, d = dims(h.rk), all = [];
+        for (let r = 1; r <= d.rows; r++) if (r !== h.r) all.push(...freeIn(h.rk, h.sd, r));
+        const breedRow = s => [...occ.values()].some(z => z.purpose === 'Breeding' && posOf.get(z.id)?.rk === s.rk && posOf.get(z.id)?.sd === s.sd && posOf.get(z.id)?.r === s.r);
+        // keep other breeders' rows free for their own pups: rows with no breeder first (usually the bottom), then nearest
+        all.sort((a, b2) => (breedRow(a) - breedRow(b2)) || (!!a.ph - !!b2.ph) || (xh ? Math.abs(a.r - want) - Math.abs(b2.r - want) : b2.r - a.r) || a.c - b2.c);
+        dest = all[0]; why = `makes room on breeder #${b.name}'s row`;
+      }
+      if (!dest) continue;
+      const slot = { ...posOf.get(x.id) }, first = move(x, dest, why), left = occ.get(slotKey(slot.rk, slot.sd, slot.r, slot.c));
+      steps.push({ items: [first, move(p, { ...slot, ph: left && isPlaceholder(left) ? left : null }, `same row as breeder #${b.name}`)] });
+      done = true; break;
+    }
+    if (!done) steps.push({ stuck: true, cage: p, breeder: b, why: `Row ${rowLabel(h.r)} of Rack ${h.rk}${h.sd ? ' ' + h.sd : ''} is full of breeders and cages that belong there, and there is no free slot to make room.` });
+  }
+  return steps;
+}
+
+function openArrange() {
+  const rk = UI.rack.rack, sd = (DB.settings.sides || []).length ? UI.rack.side : '';
+  let scope = 'side';
+  const draw = el => {
+    const steps = scope === 'side' ? arrangePlan(rk, sd) : arrangePlan();
+    el._steps = steps;
+    const line = it => `<b>#${esc(it.cage.name)}</b> ${it.from ? esc(slotText(it.from)) : '<span class="muted">not placed</span>'} → <b>${esc(slotText(it.to))}</b> <span class="muted small">(${esc(it.why)}${it.ph ? `; S̸ card #${esc(it.ph.name)} ${it.from ? 'goes to the slot left behind' : 'comes out'}` : ''})</span>`;
+    const ok = steps.filter(s => !s.stuck), stuck = steps.filter(s => s.stuck);
+    el.querySelector('.mb').innerHTML = `<p>Rule: weaned cages go on the same row as their breeder, as close to it as possible. Cages are matched by their WFBR link. Tick the moves you'll make; each is logged and can be undone.</p>
+      <div class="row" style="margin-bottom:8px"><label><input type="radio" name="arrScope" value="side" ${scope === 'side' ? 'checked' : ''}> This rack side (Rack ${esc(rk)}${sd ? ' ' + esc(sd) : ''})</label><label><input type="radio" name="arrScope" value="all" ${scope === 'all' ? 'checked' : ''}> All racks</label></div>
+      ${ok.length ? `<div class="tablewrap" style="max-height:55vh"><table class="t"><tr><th><input type="checkbox" id="arrAll" checked></th><th>Move</th></tr>
+      ${ok.map((s, i) => `<tr><td><input type="checkbox" class="arrSel" value="${steps.indexOf(s)}" checked></td><td>${s.items.map(line).join('<br>then ')}</td></tr>`).join('')}</table></div>`
+        : '<div class="muted">Every linked weaned cage is already on its breeder\'s row.</div>'}
+      ${stuck.length ? `<h3>Can't place (${stuck.length})</h3>${stuck.map(s => `<div class="issue warn">#${esc(s.cage.name)} (breeder #${esc(s.breeder.name)}): ${esc(s.why)}</div>`).join('')}` : ''}
+      <p class="small muted">Cages with no WFBR link aren't moved unless they're in the way. Moves are worked out in order, so a later move can depend on an earlier one; untick from the bottom up.</p>`;
+    el.querySelectorAll('[name=arrScope]').forEach(r => r.onchange = () => { scope = r.value; draw(el); });
+    const all = el.querySelector('#arrAll'); if (all) all.onchange = () => el.querySelectorAll('.arrSel').forEach(x => x.checked = all.checked);
+  };
+  const el = modal({
+    title: 'Suggested moves', body: '', wide: true, okText: 'Apply ticked moves',
+    ok: el => {
+      const pick = [...el.querySelectorAll('.arrSel:checked')].map(x => el._steps[+x.value]);
+      if (!pick.length) return 'Nothing ticked';
+      const skipped = [], done = [];
+      mutate(`Rearranged cages (${pick.length} suggested moves)`, () => {
+        const at = (s) => DB.cages.find(z => z.status === 'Active' && String(z.rack) === s.rk && (z.side || '') === s.sd && +z.row === s.r && +z.col === s.c);
+        for (const st of pick) for (const it of st.items) {
+          const c = DB.cages.find(z => z.id === it.cage.id), there = at(it.to), from = isPlaced(c) ? { rk: String(c.rack), sd: c.side || '', r: +c.row, c: +c.col } : null;
+          if (there && there.id !== c.id && !isPlaceholder(there)) { skipped.push(`#${c.name}: ${slotText(it.to)} is taken by #${there.name}`); break; }
+          if (there && isPlaceholder(there)) { if (from) Object.assign(there, { rack: from.rk, side: from.sd, row: String(from.r), col: String(from.c) }); else Object.assign(there, { row: '', col: '' }); }
+          Object.assign(c, { rack: it.to.rk, side: it.to.sd, row: String(it.to.r), col: String(it.to.c) });
+          done.push(`#${c.name} ${from ? slotText(from) : 'not placed'} → ${slotText(it.to)}${there && isPlaceholder(there) ? ` (S̸ #${there.name} ${from ? '→ ' + slotText(from) : 'taken out'})` : ''}`);
+        }
+      }, () => [...done, ...skipped.map(s => 'Skipped ' + s)].join('; '));
+      toast(`${done.length} cages moved${skipped.length ? `, ${skipped.length} skipped` : ''}`);
+      if (skipped.length) alert('Some moves were skipped because the slot was taken:\n' + skipped.join('\n'));
+      return true;
+    }
+  });
+  draw(el);
 }
 
 /* ===== Formatted Excel report (styled with xlsx-js-style) ===== */
@@ -3286,7 +3920,9 @@ function sheetBreeders() {
   for (const c of cs) {
     const ms = miceIn(c.id).sort((a, b) => natCmp(a.sex, b.sex) || natCmp(a.name, b.name));
     const lines = [];
+    for (const f of breederHealth(c).flags.filter(f => f.level !== 'info')) lines.push({ t: '⚠ ' + f.text, fill: f.level === 'err' ? XC.over : XC.due, bold: true });
     if (c.paired) lines.push({ t: `Paired ${fmtDate(c.paired)} (${daysBetween(c.paired, today)} d ago)` });
+    { const h = breederHealth(c); if (h.litters) lines.push({ t: 'Litters: ' + litterSizesText(h), muted: true }); }
     for (const l of littersOf(c.id).filter(isOpenLitter)) {
       const w = weanState(l);
       lines.push({ t: l.born ? `Litter born ${fmtDate(l.born)}${l.pups ? ` · ${l.pups} pups` : ''} · wean by ${fmtDate(weanDue(l))}${w && w.left < 0 ? ' (OVERDUE)' : ''}` : `Litter (no birth date)${l.pups ? ` · ${l.pups} pups` : ''}`, fill: w ? (w.left < 0 ? XC.over : w.left <= 3 ? XC.due : null) : null, bold: true });
@@ -3647,17 +4283,17 @@ function openWeanForm(litterId) {
 
 /* ---------- Strain edit / merge ---------- */
 /* ---------- Strain list import / export ---------- */
-const STRAIN_COLS = ['Strain', 'Alternate spellings'];
-const strainListRows = () => [...DB.strains].sort((a, b) => natCmp(a.name, b.name)).map(s => ({ Strain: s.name, 'Alternate spellings': (s.aliases || []).join(', ') }));
+const STRAIN_COLS = ['Strain', 'Alternate spellings', 'Priority'];
+const strainListRows = () => [...DB.strains].sort((a, b) => natCmp(a.name, b.name)).map(s => ({ Strain: s.name, 'Alternate spellings': (s.aliases || []).join(', '), Priority: PRIORITY_LABEL[s.priority || 'normal'] }));
 /** Read a strain list file into [{row, name, aliases}]. Column A = strain, B = alternate spellings unless headers say otherwise. */
 async function readStrainFile(file) {
   const wb = /\.(xlsx|xlsm|xls|ods)$/i.test(file.name) ? XLSX.read(await file.arrayBuffer(), { type: 'array' })
     : (t => XLSX.read(t, { type: 'string', raw: true, FS: t.split('\n')[0].includes('\t') ? '\t' : undefined }))((await file.text()).replace(/^﻿/, ''));
   const aoa = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, raw: false, defval: '', blankrows: false });
-  const isName = h => ['strain', 'strainname', 'name', 'line'].includes(hkey(h)), isAlias = h => /alias|alternate|spelling|othername/.test(hkey(h));
-  let hi = aoa.findIndex(r => r.some(isName)), ni = 0, ai = 1;
-  if (hi >= 0) { ni = aoa[hi].findIndex(isName); ai = aoa[hi].findIndex(isAlias); }
-  return aoa.slice(hi + 1).map((r, i) => ({ row: hi + i + 2, name: norm(r[ni]), aliases: ai < 0 ? [] : String(r[ai] ?? '').split(/[,;]/).map(norm).filter(Boolean) }))
+  const isName = h => ['strain', 'strainname', 'name', 'line'].includes(hkey(h)), isAlias = h => /alias|alternate|spelling|othername/.test(hkey(h)), isPri = h => /priority|importance/.test(hkey(h));
+  let hi = aoa.findIndex(r => r.some(isName)), ni = 0, ai = 1, pi = -1;
+  if (hi >= 0) { ni = aoa[hi].findIndex(isName); ai = aoa[hi].findIndex(isAlias); pi = aoa[hi].findIndex(isPri); }
+  return aoa.slice(hi + 1).map((r, i) => ({ row: hi + i + 2, name: norm(r[ni]), aliases: ai < 0 ? [] : String(r[ai] ?? '').split(/[,;]/).map(norm).filter(Boolean), priority: pi < 0 ? '' : normPriority(r[pi]) }))
     .filter(r => r.name || r.aliases.length);
 }
 /** Work out what each file row would do. Nothing already in the list is changed or removed; only new strains and new spellings are added. */
@@ -3684,8 +4320,9 @@ function planStrainImport(rows) {
       if (o) { p.notes.push(`Spelling "${a}" already belongs to ${o}; not added`); continue; }
       add(a, target); p.add.push(a);
     }
-    p.target = target;
+    p.target = target; p.priority = r.priority;
     p.result = hit ? (p.add.length ? 'spellings' : 'same') : 'new';
+    if (hit && r.priority && r.priority !== strainPriority(target)) p.notes.push(`File says priority ${PRIORITY_LABEL[r.priority]}; kept ${PRIORITY_LABEL[strainPriority(target)]} (change it on the Strains page)`);
   }
   return out;
 }
@@ -3704,7 +4341,7 @@ function openStrainImport(rows, fileName) {
       if (!nNew && !nSp) return true;
       mutate(`Imported strain list ${fileName}`, () => {
         for (const p of plan) {
-          if (p.result === 'new' && !DB.strains.some(s => lc(s.name) === lc(p.target))) DB.strains.push({ name: p.target, aliases: [] });
+          if (p.result === 'new' && !DB.strains.some(s => lc(s.name) === lc(p.target))) DB.strains.push({ name: p.target, aliases: [], ...(p.priority && p.priority !== 'normal' ? { priority: p.priority } : {}) });
           if (!p.add.length) continue;
           const s = DB.strains.find(x => x.name === p.target);
           s.aliases = [...(s.aliases || []), ...p.add.filter(a => !(s.aliases || []).some(x => lc(x) === lc(a)))];
@@ -3717,7 +4354,7 @@ function openStrainImport(rows, fileName) {
 
 function openStrainForm(name) {
   const s = name ? DB.strains.find(x => x.name === name) : { name: '', aliases: [] };
-  const body = `<div class="form">${fld('Strain name', 'name', s.name, { wide: true, hint: name ? 'Renaming to an existing strain merges the two (mice and aliases move over).' : '' })}${fld('Aliases (comma separated)', 'aliases', (s.aliases || []).join(', '), { wide: true })}</div>`;
+  const body = `<div class="form">${fld('Strain name', 'name', s.name, { wide: true, hint: name ? 'Renaming to an existing strain merges the two (mice and aliases move over).' : '' })}${fld('Aliases (comma separated)', 'aliases', (s.aliases || []).join(', '), { wide: true })}${fld('Priority', 'priority', s.priority || 'normal', { options: PRIORITIES })}</div>`;
   const el = modal({
     title: name ? 'Edit strain' : 'Add strain', body, wide: true,
     extraBtns: name ? `<button class="btn danger" data-del style="margin-right:auto">Delete</button>` : '',
@@ -3725,14 +4362,15 @@ function openStrainForm(name) {
       const f = readForm(el); if (!f.name) return 'Name is required';
       const aliases = f.aliases.split(',').map(norm).filter(Boolean);
       const target = DB.strains.find(x => lc(x.name) === lc(f.name) && x !== s);
-      if (!name) { if (target) return 'That strain already exists'; mutate(`Added strain ${f.name}`, () => DB.strains.push({ name: f.name, aliases })); return true; }
+      const pr = f.priority && f.priority !== 'normal' ? { priority: f.priority } : {};
+      if (!name) { if (target) return 'That strain already exists'; mutate(`Added strain ${f.name}`, () => DB.strains.push({ name: f.name, aliases, ...pr })); return true; }
       const n = DB.mice.filter(m => m.strain === name).length;
       if (target) {
         if (!confirm(`Merge "${name}" into "${target.name}"? ${n} mice will change strain, and "${name}" becomes an alias.`)) return 'Cancelled';
         mutate(`Merged strain ${name} into ${target.name}`, () => { const t = DB.strains.find(x => x.name === target.name); t.aliases = [...new Set([...(t.aliases || []), name, ...aliases])]; DB.strains = DB.strains.filter(x => x.name !== name); DB.mice.forEach(m => { if (m.strain === name) m.strain = target.name; }); }, `${n} mice changed`);
         return true;
       }
-      mutate(`Edited strain ${name}${f.name !== name ? ' → ' + f.name : ''}`, () => { const x = DB.strains.find(z => z.name === name); x.name = f.name; x.aliases = f.name !== name ? [...new Set([...aliases, name])] : aliases; if (f.name !== name) DB.mice.forEach(m => { if (m.strain === name) m.strain = f.name; }); }, f.name !== name ? `${n} mice renamed; old name kept as alias` : 'aliases: ' + aliases.join(', '));
+      mutate(`Edited strain ${name}${f.name !== name ? ' → ' + f.name : ''}`, () => { const x = DB.strains.find(z => z.name === name); if (pr.priority) x.priority = pr.priority; else delete x.priority; x.name = f.name; x.aliases = f.name !== name ? [...new Set([...aliases, name])] : aliases; if (f.name !== name) DB.mice.forEach(m => { if (m.strain === name) m.strain = f.name; }); }, f.name !== name ? `${n} mice renamed; old name kept as alias` : 'aliases: ' + aliases.join(', '));
       return true;
     }
   });
@@ -3827,6 +4465,7 @@ const ACTIONS = {
   'sel-all': el => $$('.msel', el.closest('table')).forEach(c => c.checked = el.checked),
   'toggle-gone': () => { UI.cageShowGone = !UI.cageShowGone; saveUI(); },
   'litter-new': el => openLitterForm(null, el.dataset.cage), 'litter-edit': el => openLitterForm(el.dataset.id), 'litter-wean': el => openWeanForm(el.dataset.id),
+  'arrange': () => openArrange(),
   'strain-new': () => openStrainForm(), 'strain-edit': el => openStrainForm(el.dataset.name),
   'strain-export': () => { download(`strain-list-${todayISO()}.csv`, '\ufeff' + toCSV(strainListRows(), STRAIN_COLS), 'text/csv'); logEntry(`Exported strain list (${DB.strains.length} strains)`); Store.schedule(); },
   'strain-import': () => {
@@ -3847,6 +4486,7 @@ const ACTIONS = {
     const log = DB.log.map(e => ({ When: new Date(e.ts).toLocaleString(), Change: e.msg, Details: e.details }));
     xlsxDownload(`colony-${todayISO()}.xlsx`, { Cages: { rows: cages, cols: Object.keys(cages[0] || { Cage: 1 }) }, Mice: { rows: mice, cols: [...MLIMS_COLS, ...EXTRA_COLS, 'Weaned from (WFBR)'] }, Litters: { rows: litterRows(), cols: LITTER_COLS }, 'Change log': { rows: log, cols: ['When', 'Change', 'Details'] } });
   },
+  'exp-known': () => { const n = DB.cages.filter(c => c.barcode).length; if (!n) return toast('No cages have a barcode yet'); download('KNOWN.TXT', knownBarcodesText(), 'text/plain'); logEntry(`Exported scanner file KNOWN.TXT (${n} barcodes)`); Store.schedule(); },
   'link-wfbr': () => {
     const L = wfbrFromNotes(); if (!L.length) return;
     const body = `<p>These cages have a WFBR number from their card in the notes. Each will be linked to the breeder cage shown. Nothing else changes, and you can change a link later on the cage page.</p>
@@ -3876,8 +4516,12 @@ const ACTIONS = {
     if (series.some(s => !s.base)) errs.push('Each barcode series needs a numeric base');
     if (!racks.length) errs.push('Add at least one rack');
     const wd = +f.weanDays; if (!(wd >= 14 && wd <= 35)) errs.push('Wean age should be 14–35 days');
+    const health = { breederAgeMonths: +f.hAge, noLitterDays: +f.hGap, smallLitter: +f.hSmall };
+    if (!(health.breederAgeMonths >= 3 && health.breederAgeMonths <= 24)) errs.push('Breeder age limit should be 3–24 months');
+    if (!(health.noLitterDays >= 30 && health.noLitterDays <= 180)) errs.push('No-litter limit should be 30–180 days');
+    if (!(health.smallLitter >= 1 && health.smallLitter <= 12)) errs.push('Small-litter limit should be 1–12 pups');
     if (errs.length) { alert(errs.join('\n')); return; }
-    mutate('Changed settings', () => Object.assign(DB.settings, { pi: f.pi, owner: f.owner, protocol: f.protocol, building: f.building, room: f.room, weanDays: wd, sides: f.sides.split(',').map(norm).filter(Boolean), racks, series }));
+    mutate('Changed settings', () => Object.assign(DB.settings, { pi: f.pi, owner: f.owner, protocol: f.protocol, building: f.building, room: f.room, weanDays: wd, health, sides: f.sides.split(',').map(norm).filter(Boolean), racks, series }));
     toast('Settings saved');
   },
   'print-colony': () => printColony(), 'print-breeding': () => printBreeding(),
@@ -3888,8 +4532,12 @@ const ACTIONS = {
   'undo': () => undo(),
 };
 const CHANGE_ACTIONS = {
+  'strain-priority': el => { const n = el.dataset.name, p = el.value, old = strainPriority(n); if (p === old) return; mutate(`Strain ${n}: priority ${PRIORITY_LABEL[old]} → ${PRIORITY_LABEL[p]}`, () => { let s = DB.strains.find(x => x.name === n); if (!s) { s = { name: n, aliases: [] }; DB.strains.push(s); } if (p === 'normal') delete s.priority; else s.priority = p; }); },
   'imp-kind': el => { IMP.src.kind = el.value; IMP.src.mapping = autoMap(IMP.src.headers, el.value === 'litters' ? LITTER_FIELDS : ANIMAL_FIELDS); rebuildPlan(); render(); },
   'imp-map': el => { IMP.src.mapping[el.dataset.f] = +el.value; rebuildPlan(); render(); },
+  'scan-choice': el => setScanChoice(+el.dataset.i, el.value),
+  'scan-flag': el => { IMP.plan.flagged[+el.dataset.i].add = el.value === 'add'; render(); },
+  'scan-missing': el => { IMP.plan.missing[+el.dataset.i].close = el.value === 'close'; render(); },
   'imp-only': el => { IMP.onlyProblems = el.checked; render(); },
   'imp-rename': el => {
     const o = (IMP.src.overrides = IMP.src.overrides || {}); const v = norm(el.value); if (v) o[el.dataset.okey] = v; else delete o[el.dataset.okey];
