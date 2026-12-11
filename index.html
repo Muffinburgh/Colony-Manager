@@ -1754,7 +1754,7 @@ var XLSX={};function make_xlsx_lib(a){a.version="0.18.5",a.style_version="1.2.0"
 <script>
 'use strict';
 /* ===== Colony Manager: core (data, dates, strains, saving) ===== */
-const APP_VERSION = '2.5';
+const APP_VERSION = '2.6';
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -2023,7 +2023,7 @@ function undo() {
 const DATA_FILE = 'colony-data.json';
 // Browser storage is scoped to this copy of the app (this build + where the file sits), so every new
 // download starts with a clean slate instead of picking up data left in the browser by another copy.
-const COPY_KEY = (() => { const s = '20261125225532581612|' + decodeURIComponent(location.pathname); let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return 'copy-' + (h >>> 0).toString(36) + ':'; })();
+const COPY_KEY = (() => { const s = '20261211202139737270|' + decodeURIComponent(location.pathname); let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return 'copy-' + (h >>> 0).toString(36) + ':'; })();
 const idb = {
   _db: null,
   open() {
@@ -3143,6 +3143,9 @@ function viewSettings() {
     <label class="f wide"><span>Racks: one per line as <code>name, rows, columns</code></span><textarea name="racks" rows="3">${esc(s.racks.map(r => `${r.name}, ${r.rows}, ${r.cols}`).join('\n'))}</textarea></label>
     <label class="f wide"><span>Barcode series (barcode = base + cage number; a hint only, since not every printing follows it): one per line as <code>label, base, suffix</code></span><textarea name="series" rows="5">${esc(s.series.map(x => `${x.label}, ${x.base}, ${x.suffix}`).join('\n'))}</textarea></label>
   </div><div class="row" style="margin-top:10px"><button class="btn primary" data-act="settings-save">Save settings</button></div></div>
+  <div class="panel"><h2 style="margin-top:0">Start over</h2>
+    <p class="small muted">Removes every cage, mouse and litter so you can import fresh. Settings are kept, and you choose whether to keep the strain list. A backup of the current data is saved first${Store.state === 'ok' ? ' in the backups folder' : ' (downloaded as a data file)'}, the change log records it, and Undo brings it back while this window is open.</p>
+    <button class="btn danger" data-act="reset-colony">Remove all cages, mice and litters…</button></div>
   <div class="panel"><h2 style="margin-top:0">About</h2><p class="small muted">Colony Manager v${APP_VERSION}. Runs fully offline in this one file. ${DB.cages.length} cages, ${DB.mice.length} mice, ${DB.litters.length} litters, ${DB.log.length} log entries.</p></div>`;
 }
 
@@ -4495,6 +4498,30 @@ const ACTIONS = {
   },
   'exp-report': () => { try { exportReport(); } catch (e) { console.error(e); alert('Could not make the report: ' + e.message); } },
   'export-log': () => download(`colony-log-${todayISO()}.csv`, '﻿' + toCSV(DB.log.map(e => ({ When: new Date(e.ts).toLocaleString(), Change: e.msg, Details: e.details })), ['When', 'Change', 'Details']), 'text/csv'),
+  'reset-colony': () => {
+    const n = { c: DB.cages.length, m: DB.mice.length, l: DB.litters.length };
+    if (!n.c && !n.m && !n.l) return toast('There are no cages, mice or litters to remove');
+    modal({
+      title: 'Start over', okText: 'Remove everything',
+      body: `<p>This removes <b>${n.c} cages, ${n.m} mice and ${n.l} litters</b>. Settings stay as they are.</p>
+        <label class="row" style="margin:8px 0"><input type="checkbox" name="strains"> Also clear the strain list (${DB.strains.length} strains)</label>
+        <p class="small muted">A backup is saved first${Store.state === 'ok' ? ' in the backups folder' : '; it downloads as a data file'}. To bring the data back later, use "Restore from a backup" on this page.</p>
+        <label class="f"><span>Type RESET to confirm</span><input name="confirm" autocomplete="off"></label>`,
+      ok: el => {
+        const f = readForm(el);
+        if (norm(f.confirm).toUpperCase() !== 'RESET') return 'Type RESET to confirm';
+        const clearStrains = !!el.querySelector('[name=strains]').checked;
+        const copy = JSON.parse(JSON.stringify(DB));
+        if (Store.state === 'ok' && Store.dir) Store.backupExisting(copy, 'before-reset').catch(e => alert('Backup to the folder failed: ' + e.message));
+        else download(`colony-data-${stamp()}-before-reset.json`, JSON.stringify(copy, null, 1), 'application/json');
+        mutate(`Started over: removed ${n.c} cages, ${n.m} mice, ${n.l} litters${clearStrains ? ` and ${DB.strains.length} strains` : ''}`, () => {
+          DB.cages = []; DB.mice = []; DB.litters = []; if (clearStrains) DB.strains = [];
+        }, 'A backup of the data before this was saved (file name ends in before-reset).');
+        toast('All cages, mice and litters removed. A backup was saved first.', 4500);
+        return true;
+      }
+    });
+  },
   'backup-download': () => download(`colony-backup-${stamp()}.json`, JSON.stringify(DB, null, 1), 'application/json'),
   'backup-restore': () => {
     const inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.json';
